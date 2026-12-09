@@ -1,4 +1,6 @@
+
 import type { Types } from "mongoose";
+
 import type {
   ITrip,
   ITripListQuery,
@@ -36,6 +38,43 @@ export interface ITripRepository {
 
   updateTripStatus(
     tripId: string,
+    operatorId: Types.ObjectId,
+    status: TripStatus,
+  ): Promise<ITrip | null>;
+
+  updateTrip(
+    tripId: string,
+    operatorId: Types.ObjectId,
+    data: Partial<ITrip>,
+  ): Promise<ITrip | null>;
+
+  updateSeatsAfterPayment(
+    tripId: string,
+    seatIds: string[],
+    bookingId: Types.ObjectId,
+  ): Promise<ITrip | null>;
+
+  releaseSeatsAfterCancellation(
+    tripId: string,
+    seatIds: string[],
+    bookingId: Types.ObjectId,
+  ): Promise<ITrip | null>;
+
+  getTripsByStaff(
+    staffId: Types.ObjectId,
+    operatorId: Types.ObjectId,
+    query: ITripListQuery,
+  ): Promise<ITripListResponse>;
+
+  findTripByIdForStaff(
+    tripId: string,
+    staffId: Types.ObjectId,
+    operatorId: Types.ObjectId,
+  ): Promise<ITrip | null>;
+
+  updateTripStatusByStaff(
+    tripId: string,
+    staffId: Types.ObjectId,
     operatorId: Types.ObjectId,
     status: TripStatus,
   ): Promise<ITrip | null>;

@@ -59,10 +59,10 @@ import { IRouteController } from "../controller/operator/Route/interface/IRouteC
 import { RouteController } from "../controller/operator/Route/implementation/RouteController";
 import { ITripScheduleRepository } from "../repositories/tripSchedule/interfaces/ITripScheduleRepository";
 import { TripScheduleRepository } from "../repositories/tripSchedule/implementation/TripScheduleRepository";
- 
+
 import { ITripScheduleService } from "../services/operatorService/tripSchedule/interfaces/ITripScheduleService";
 import { TripScheduleService } from "../services/operatorService/tripSchedule/implementation/TripScheduleService";
- 
+
 import { ITripScheduleController } from "../controller/operator/tripSchedule/interfaces/ITripScheduleController";
 import { TripScheduleController } from "../controller/operator/tripSchedule/implementation/TripScheduleController";
 import { PassengerTripController } from "../controller/passengerTrip/implementation/PassengerTripController";
@@ -76,6 +76,40 @@ import { TripRepository } from "../repositories/trip/implementation/TripReposito
 import { TripService } from "../services/operatorService/trip/implementation/TripService";
 import { TripController } from "../controller/operator/trip/implementation/TripController";
 import { ITripService } from "../services/operatorService/trip/interfaces/ITripService";
+import { ISeatLockService } from "../services/userService/seatLock/interfaces/ISeatLockService";
+import { SeatLockService } from "../services/userService/seatLock/implementation/SeatLockService";
+import { ISeatLockController } from "../controller/userController/seatLock/interfaces/ISeatLockController";
+import { SeatLockController } from "../controller/userController/seatLock/implementation/SeatLockController";
+
+import { IBookingRepository } from "../repositories/booking/interfaces/IBookingRepository";
+import { BookingRepository } from "../repositories/booking/implementation/BookingRepository";
+
+import { IBookingService } from "../services/userService/booking/interfaces/IBookingService";
+import { BookingService } from "../services/userService/booking/implementation/BookingService";
+
+import { IBookingController } from "../controller/userController/booking/interfaces/IBookingController";
+import { BookingController } from "../controller/userController/booking/implementation/BookingController";
+
+import type { IPaymentService } from "../services/userService/payment/interfaces/IPaymentService";
+import { PaymentService } from "../services/userService/payment/implementation/PaymentService";
+
+import type { IPaymentController } from "../controller/userController/payment/interface/IPaymentController";
+import { PaymentController } from "../controller/userController/payment/implementation/PaymentController";
+import { IOperatorBookingService } from "../services/operatorService/booking/interfaces/IOperatorBookingService";
+import { IOperatorBookingController } from "../controller/operator/booking/interfaces/IOperatorBookingController";
+import { OperatorBookingController } from "../controller/operator/booking/implementation/OperatorBookingController";
+import { OperatorBookingService } from "../services/operatorService/booking/implementation/OperatorBookingService";
+import { IStaffTripService } from "../services/staff/interfaces/IStaffTripService";
+import { StaffTripService } from "../services/staff/implementation/StaffTripService";
+import { StaffTripController } from "../controller/staff/implementation/StaffTripController";
+import { IStaffTripController } from "../controller/staff/interfaces/IStaffTripController";
+import { RefundPollingService } from "../services/userService/payment/implementation/RefundPollingService";
+import { INotificationRepository } from "../repositories/notification/interfaces/INotificationRepository";
+import { NotificationRepository } from "../repositories/notification/implementation/NotificationRepository";
+import { INotificationService } from "../services/notification/interfaces/INotificationService";
+import { NotificationService } from "../services/notification/implementation/NotificationService";
+import { IOperatorNotificationController } from "../controller/operator/notification/interfaces/IOperatorNotificationController";
+import { OperatorNotificationController } from "../controller/operator/notification/implementation/OperatorNotificationController";
 
 export const container = new Container();
 
@@ -131,52 +165,33 @@ container
 
 container.bind<IBusRepository>(TYPES.BusRepository).to(BusRepository);
 
-container
-.bind<IBusService>(TYPES.BusService)
-.to(BusService)
+container.bind<IBusService>(TYPES.BusService).to(BusService);
 
-container
-.bind<IBusController>(TYPES.BusController)
-.to(BusController)
+container.bind<IBusController>(TYPES.BusController).to(BusController);
 
-container
-.bind<IUserRepository>(TYPES.UserRepository)
-.to(UserRepository)
+container.bind<IUserRepository>(TYPES.UserRepository).to(UserRepository);
 
-container
-.bind<IUserService>(TYPES.UserService)
-.to(UserService)
+container.bind<IUserService>(TYPES.UserService).to(UserService);
 
-container
-.bind<IUserController>(TYPES.UserController)
-.to(UserController)
+container.bind<IUserController>(TYPES.UserController).to(UserController);
 
-container
-.bind<IRouteRepository>(TYPES.RouteRepository)
-.to(RouteRepository)
+container.bind<IRouteRepository>(TYPES.RouteRepository).to(RouteRepository);
 
-container
-.bind<IRouteService>(TYPES.RouteService)
-.to(RouteService)
+container.bind<IRouteService>(TYPES.RouteService).to(RouteService);
 
-container
-.bind<IRouteController>(TYPES.RouteController)
-.to(RouteController)
+container.bind<IRouteController>(TYPES.RouteController).to(RouteController);
 
 container
   .bind<ITripScheduleRepository>(TYPES.TripScheduleRepository)
   .to(TripScheduleRepository);
 
-
- 
 container
   .bind<ITripScheduleService>(TYPES.TripScheduleService)
   .to(TripScheduleService);
 
- 
 container
-.bind<ITripScheduleController>(TYPES.TripScheduleController)
-.to(TripScheduleController)
+  .bind<ITripScheduleController>(TYPES.TripScheduleController)
+  .to(TripScheduleController);
 
 container
   .bind<IPassengerTripRepository>(TYPES.PassengerTripRepository)
@@ -190,6 +205,62 @@ container
   .bind<IPassengerTripController>(TYPES.PassengerTripController)
   .to(PassengerTripController);
 
-  container.bind<ITripRepository>(TYPES.TripRepository).to(TripRepository);
+container.bind<ITripRepository>(TYPES.TripRepository).to(TripRepository);
 container.bind<ITripService>(TYPES.TripService).to(TripService);
 container.bind<TripController>(TYPES.TripController).to(TripController);
+
+container.bind<ISeatLockService>(TYPES.SeatLockService).to(SeatLockService);
+
+container
+  .bind<ISeatLockController>(TYPES.SeatLockController)
+  .to(SeatLockController);
+
+container
+  .bind<IBookingRepository>(TYPES.BookingRepository)
+  .to(BookingRepository);
+
+container.bind<IBookingService>(TYPES.BookingService).to(BookingService);
+
+container
+  .bind<IBookingController>(TYPES.BookingController)
+  .to(BookingController);
+
+container.bind<IPaymentService>(TYPES.PaymentService).to(PaymentService);
+
+container
+  .bind<IPaymentController>(TYPES.PaymentController)
+  .to(PaymentController);
+
+container
+  .bind<IOperatorBookingService>(TYPES.OperatorBookingService)
+  .to(OperatorBookingService);
+
+container
+  .bind<IOperatorBookingController>(TYPES.OperatorBookingController)
+  .to(OperatorBookingController);
+
+container
+.bind<IStaffTripService>(TYPES.StaffTripService)
+.to(StaffTripService)
+
+container
+  .bind<IStaffTripController>(TYPES.StaffTripController)
+  .to(StaffTripController);
+
+  container
+  .bind<RefundPollingService>(TYPES.RefundPollingService)
+  .to(RefundPollingService)
+  .inSingletonScope();
+
+  container
+  .bind<INotificationRepository>(TYPES.NotificationRepository)
+  .to(NotificationRepository);
+
+container
+  .bind<INotificationService>(TYPES.NotificationService)
+  .to(NotificationService);
+
+
+  container
+  .bind<IOperatorNotificationController>(TYPES.OperatorNotificationController)
+  .to(OperatorNotificationController);

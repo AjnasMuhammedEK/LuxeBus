@@ -12,4 +12,10 @@ export interface IPassengerTripController {
     res: Response,
     next: NextFunction
   ): Promise<void>;
+
+  getTripById(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void>;
 }

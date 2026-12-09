@@ -1,3 +1,4 @@
+
 import { injectable } from "inversify";
 import { QueryFilter, Types } from "mongoose";
 
@@ -14,12 +15,11 @@ export class RouteRepository
   constructor() {
     super(Route);
   }
- 
+
   async createRoute(data: IRoute): Promise<IRoute> {
     return await this.model.create(data);
   }
 
-   
   async getRoutes(
     operatorId: string,
     page: number,
@@ -65,7 +65,6 @@ export class RouteRepository
     };
   }
 
- 
   async findRouteById(
     routeId: string,
     operatorId: string,
@@ -81,7 +80,6 @@ export class RouteRepository
     });
   }
 
-  
   async updateRoute(
     routeId: string,
     operatorId: string,
@@ -91,13 +89,11 @@ export class RouteRepository
       return null;
     }
 
-     
-    const {
-      _id,
-      operatorId: ignoredOperatorId,
-      isDeleted,
-      ...updateData
-    } = data;
+    const updateData = { ...data };
+
+    delete updateData._id;
+    delete updateData.operatorId;
+    delete updateData.isDeleted;
 
     return await this.model.findOneAndUpdate(
       {
@@ -113,7 +109,6 @@ export class RouteRepository
     );
   }
 
- 
   async softDeleteRoute(
     routeId: string,
     operatorId: string,
@@ -137,7 +132,7 @@ export class RouteRepository
       { new: true },
     );
   }
- 
+
   async updateRouteStatus(
     routeId: string,
     operatorId: string,

@@ -1,8 +1,6 @@
 
 import type { Types } from "mongoose";
 
-export type OperatingDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-
 export interface ITripSchedule {
   _id?: Types.ObjectId;
 
@@ -18,11 +16,7 @@ export interface ITripSchedule {
 
   departureTime: string;
 
-  startDate: string;
-
-  endDate: string;
-
-  operatingDays: OperatingDay[];
+  tripDates: string[];
 
   ticketPrice: number;
 
@@ -46,11 +40,7 @@ export interface ICreateTripScheduleDTO {
 
   departureTime: string;
 
-  startDate: string;
-
-  endDate: string;
-
-  operatingDays: OperatingDay[];
+  tripDates: string[];
 
   ticketPrice: number;
 }

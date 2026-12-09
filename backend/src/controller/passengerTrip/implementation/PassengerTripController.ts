@@ -1,7 +1,7 @@
 import { inject, injectable } from "inversify";
 import type { Request, Response, NextFunction } from "express";
 import { TYPES } from "../../../DI/types";
-import type { IPassengerTripService } from "../../../services/userService/passengerTrip/interfaces/IPassengerTripService";  
+import type { IPassengerTripService } from "../../../services/userService/passengerTrip/interfaces/IPassengerTripService";
 import type { IPassengerTripController } from "../interfaces/IPassengerTripController";
 import type { IPassengerTripSearchQuery } from "../../../repositories/passengerTrip/interfaces/IPassengerTripRepository";
 import { HttpStatus } from "../../../constants/httpStatusCodes";
@@ -12,20 +12,22 @@ import logger from "../../../config/logger";
 export class PassengerTripController implements IPassengerTripController {
   constructor(
     @inject(TYPES.PassengerTripService)
-    private _passengerTripService: IPassengerTripService
+    private _passengerTripService: IPassengerTripService,
   ) {}
 
   getUpcomingTrips = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const trips = await this._passengerTripService.getUpcomingTrips();
 
       res
         .status(HttpStatus.OK)
-        .json(createResponse(true, "Upcoming trips fetched successfully", trips));
+        .json(
+          createResponse(true, "Upcoming trips fetched successfully", trips),
+        );
     } catch (error) {
       logger.error("Error fetching passenger trips", error);
       next(error);
@@ -35,7 +37,7 @@ export class PassengerTripController implements IPassengerTripController {
   searchTrips = async (
     req: Request,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ): Promise<void> => {
     try {
       const from = String(req.query.from ?? "").trim();
@@ -49,8 +51,8 @@ export class PassengerTripController implements IPassengerTripController {
             createResponse(
               false,
               "From, destination and departure date are required",
-              null
-            )
+              null,
+            ),
           );
         return;
       }
@@ -62,8 +64,8 @@ export class PassengerTripController implements IPassengerTripController {
             createResponse(
               false,
               "Departure and destination cannot be the same",
-              null
-            )
+              null,
+            ),
           );
         return;
       }
@@ -100,6 +102,37 @@ export class PassengerTripController implements IPassengerTripController {
         .json(createResponse(true, "Trips fetched successfully", trips));
     } catch (error) {
       logger.error("Error searching passenger trips", error);
+      next(error);
+    }
+  };
+
+  getTripById = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const tripId = req.params.tripId;
+
+if (typeof tripId !== "string") {
+  res
+    .status(HttpStatus.BAD_REQUEST)
+    .json(createResponse(false, "Invalid trip ID", null));
+  return;
+}
+
+      const trip = await this._passengerTripService.getTripById(tripId);
+
+      if (!trip) {
+        res.status(404).json(createResponse(false, "Trip not found", null));
+        return;
+      }
+
+      res
+        .status(HttpStatus.OK)
+        .json(createResponse(true, "Trip fetched successfully", trip));
+    } catch (error) {
+      logger.error("Error fetching passenger trip details", error);
       next(error);
     }
   };

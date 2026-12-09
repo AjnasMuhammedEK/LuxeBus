@@ -1,9 +1,9 @@
 
 import mongoose, { Schema, HydratedDocument } from "mongoose";
 
-import { ITripSchedule } from "../types/tripSchedule";
+import type { ITripSchedule } from "../types/tripSchedule";
 
-const tripScheduleSchema = new Schema(
+const tripScheduleSchema = new Schema<ITripSchedule>(
   {
     operatorId: {
       type: Schema.Types.ObjectId,
@@ -40,19 +40,14 @@ const tripScheduleSchema = new Schema(
       required: true,
     },
 
-    startDate: {
-      type: String,
+    tripDates: {
+      type: [String],
       required: true,
-    },
-
-    endDate: {
-      type: String,
-      required: true,
-    },
-
-    operatingDays: {
-      type: [Number],
-      required: true,
+      validate: {
+        validator: (dates: string[]) =>
+          Array.isArray(dates) && dates.length > 0,
+        message: "At least one trip date is required",
+      },
     },
 
     ticketPrice: {
@@ -78,8 +73,6 @@ const tripScheduleSchema = new Schema(
 tripScheduleSchema.index({
   operatorId: 1,
   isDeleted: 1,
-  startDate: 1,
-  endDate: 1,
 });
 
 export const TripSchedule = mongoose.model<ITripSchedule>(

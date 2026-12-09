@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { X, FileText } from "lucide-react";
 import toast from "react-hot-toast";
@@ -6,7 +7,6 @@ import {
   updateBusStatus,
   updateBusActiveStatus,
 } from "../services/adminService";
-import { statusStyles } from "../pages/Buses";
 import type {
   IAdminBus,
   BusApprovalStatus,
@@ -25,9 +25,23 @@ const DOCS: { key: BusDocumentKey; label: string }[] = [
   { key: "insurance", label: "Insurance" },
 ];
 
-const Field = ({ label, value }: { label: string; value: React.ReactNode }) => (
+const statusStyles: Record<BusApprovalStatus, string> = {
+  PENDING: "bg-amber-50 text-amber-700 border-amber-300",
+  APPROVED: "bg-green-50 text-green-700 border-green-300",
+  REJECTED: "bg-red-50 text-red-700 border-red-300",
+};
+
+const Field = ({
+  label,
+  value,
+}: {
+  label: string;
+  value: React.ReactNode;
+}) => (
   <div>
-    <p className="text-[11px] uppercase text-gray-500 font-semibold">{label}</p>
+    <p className="text-[11px] uppercase text-gray-500 font-semibold">
+      {label}
+    </p>
     <p className="text-sm text-[#0B1F3A] font-medium">{value || "-"}</p>
   </div>
 );
@@ -49,12 +63,10 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
 
   const [updatingActiveStatus, setUpdatingActiveStatus] = useState(false);
 
-  // Local state for Block / Unblock
   const [isActive, setIsActive] = useState(bus.isActive);
 
   const snapshot = bus.seatLayoutSnapshot;
 
-  // Seat type wise count (snapshot-ൽ നിന്ന് തന്നെ calculate ചെയ്യുന്നു)
   const seatCounts = snapshot.seats.reduce<Record<string, number>>((acc, s) => {
     acc[s.type] = (acc[s.type] || 0) + 1;
     return acc;
@@ -104,7 +116,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
     }
   };
 
-  // Block / Unblock Bus without closing the modal
   const handleToggleActiveStatus = async () => {
     if (bus.approvalStatus !== "APPROVED") {
       toast.error("Only approved buses can be blocked or unblocked");
@@ -118,7 +129,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
 
       await updateBusActiveStatus(bus._id, newIsActive);
 
-      // Update local state after successful API response
       setIsActive(newIsActive);
 
       toast.success(
@@ -135,7 +145,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
   return (
     <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
         <div className="flex items-start justify-between p-6 border-b sticky top-0 bg-white">
           <div>
             <h2 className="text-xl font-bold text-[#0B1F3A]">
@@ -155,7 +164,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
         </div>
 
         <div className="p-6 space-y-6">
-          {/* Bus info */}
           <section>
             <h3 className="font-semibold text-[#0B1F3A] mb-3">
               Bus Information
@@ -163,9 +171,7 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <Field label="Manufacturer" value={bus.manufacturer} />
-
               <Field label="Model" value={bus.model} />
-
               <Field label="Year" value={bus.manufacturingYear} />
 
               <Field
@@ -187,28 +193,22 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
             </div>
           </section>
 
-          {/* Operator */}
           <section>
             <h3 className="font-semibold text-[#0B1F3A] mb-3">Operator</h3>
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <Field label="Company" value={bus.operatorId?.legalEntityName} />
-
               <Field label="Owner" value={bus.operatorId?.ownerName} />
-
               <Field label="Email" value={bus.operatorId?.email} />
-
               <Field label="Phone" value={bus.operatorId?.phone} />
             </div>
           </section>
 
-          {/* Seat layout */}
           <section>
             <h3 className="font-semibold text-[#0B1F3A] mb-3">Seat Layout</h3>
 
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               <Field label="Layout" value={snapshot.name} />
-
               <Field label="Total Capacity" value={snapshot.totalCapacity} />
 
               <Field
@@ -226,7 +226,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
             </div>
           </section>
 
-          {/* Amenities */}
           <section>
             <h3 className="font-semibold text-[#0B1F3A] mb-3">Amenities</h3>
 
@@ -246,7 +245,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
             </div>
           </section>
 
-          {/* Documents */}
           <section>
             <h3 className="font-semibold text-[#0B1F3A] mb-3">Documents</h3>
 
@@ -260,14 +258,12 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
                   className="flex items-center gap-2 border rounded-lg p-3 text-sm hover:border-[#C9A227] hover:bg-gray-50 disabled:opacity-50"
                 >
                   <FileText className="w-4 h-4 text-[#C9A227]" />
-
                   {loadingDocument === d.key ? "Loading..." : d.label}
                 </button>
               ))}
             </div>
           </section>
 
-          {/* Block / Unblock Bus */}
           {bus.approvalStatus === "APPROVED" && (
             <section className="border-t pt-5">
               <h3 className="font-semibold text-[#0B1F3A] mb-3">
@@ -319,7 +315,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
             </section>
           )}
 
-          {/* Change status */}
           <section className="border-t pt-5">
             <h3 className="font-semibold text-[#0B1F3A] mb-3">Change Status</h3>
 
@@ -391,11 +386,9 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
         </div>
       </div>
 
-      {/* Document Preview Modal */}
       {documentUrl && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4">
           <div className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
-            {/* Preview Header */}
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
               <div className="flex items-center gap-2">
                 <FileText className="h-5 w-5 text-blue-600" />
@@ -414,7 +407,6 @@ const BusDetailsModal = ({ bus, onClose, onUpdated }: Props) => {
               </button>
             </div>
 
-            {/* Document Viewer */}
             <iframe
               src={documentUrl}
               title="Bus Document Preview"

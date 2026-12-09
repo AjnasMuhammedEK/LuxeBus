@@ -1,14 +1,16 @@
+
 import {
   ArrowRight,
   Armchair,
   BusFront,
   CalendarDays,
- 
   MapPin,
- 
+  Building2,
 } from "lucide-react";
 
-import type { IPassengerTrip } from "@/types/passengerTrip.types";  
+import { useLocation, useNavigate } from "react-router-dom";
+
+import type { IPassengerTrip } from "@/types/passengerTrip.types";
 
 interface PassengerTripCardProps {
   trip: IPassengerTrip;
@@ -57,6 +59,9 @@ const formatBusType = (busType: string) => {
 };
 
 const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const availableSeats = trip.seats.filter(
     (seat) => seat.status === "AVAILABLE"
   ).length;
@@ -66,6 +71,14 @@ const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
 
   const origin = trip.routeSnapshot.origin.name;
   const destination = trip.routeSnapshot.destination.name;
+
+  const handleViewSeats = () => {
+    navigate(`/trips/${trip._id}/seats`, {
+      state: {
+        from: `${location.pathname}${location.search}`,
+      },
+    });
+  };
 
   return (
     <article className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-emerald-200 hover:shadow-md">
@@ -109,10 +122,7 @@ const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
               </div>
 
               <span className="text-xs text-gray-400">
-                {(
-                  trip.routeSnapshot.distanceInMeters / 1000
-                ).toFixed(0)}{" "}
-                km
+                {(trip.routeSnapshot.distanceInMeters / 1000).toFixed(0)} km
               </span>
             </div>
 
@@ -153,6 +163,11 @@ const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
                 <MapPin size={16} className="text-emerald-700" />
                 {trip.routeSnapshot.stops.length} stops
               </span>
+
+              <span className="flex items-center gap-2">
+                <Building2 size={16} className="text-emerald-700" />
+                {trip.operatorId.legalEntityName}
+              </span>
             </div>
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -164,6 +179,7 @@ const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
                 {availableSeats} of {totalSeats} seats available
               </span>
             </div>
+ 
 
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100">
               <div
@@ -197,16 +213,11 @@ const PassengerTripCard = ({ trip }: PassengerTripCardProps) => {
 
           <button
             type="button"
-            disabled
-            className="cursor-not-allowed rounded-lg bg-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-600"
-            title="Seat selection will be available soon"
+            onClick={handleViewSeats}
+            className="rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800"
           >
             View Seats
           </button>
-
-          <span className="text-[11px] text-gray-400 lg:text-center">
-            Seat booking coming soon
-          </span>
         </div>
       </div>
     </article>

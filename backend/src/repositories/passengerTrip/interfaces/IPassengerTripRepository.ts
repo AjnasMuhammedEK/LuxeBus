@@ -10,4 +10,5 @@ export interface IPassengerTripSearchQuery {
 export interface IPassengerTripRepository {
   getUpcomingTrips(): Promise<ITrip[]>;
   searchTrips(query: IPassengerTripSearchQuery): Promise<ITrip[]>;
+  findTripById(tripId: string): Promise<ITrip | null>;
 }

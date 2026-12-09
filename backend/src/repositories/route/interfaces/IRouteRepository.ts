@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+
 import type { IRoute } from "../../../types/route";
 
 export interface IRouteRepository {

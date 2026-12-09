@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X, Loader2, CalendarDays, Plus } from "lucide-react";
 import toast from "react-hot-toast";
@@ -13,12 +13,7 @@ import {
   type TripScheduleFormValues,
 } from "../validation/tripScheduleSchema";
 
-import {
-  WEEKDAYS,
-  type OperatingDay,
-  type ICreateTripScheduleDTO,
-} from "@/types/tripSchedule.types";
-
+import type { ICreateTripScheduleDTO } from "@/types/tripSchedule.types";
 import type { IRoute } from "@/types/route.types";
 import type { IBus } from "@/types/fleet.types";
 import type { IStaff } from "@/types/staff.types";
@@ -33,15 +28,28 @@ interface CreateTripScheduleModalProps {
   loadingOptions: boolean;
 }
 
+type CreateTripScheduleFormProps = Omit<
+  CreateTripScheduleModalProps,
+  "open"
+>;
+
+const getTodayDate = (): string => {
+  const today = new Date();
+
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+};
+
 const defaultValues: TripScheduleFormValues = {
   routeId: "",
   busId: "",
   driverId: "",
   conductorId: "",
   departureTime: "",
-  startDate: "",
-  endDate: "",
-  operatingDays: [],
+  tripDates: [],
   ticketPrice: 0,
 };
 
@@ -124,24 +132,39 @@ const getApiErrorMessage = (error: unknown): string => {
   return "Failed to create trip schedule. Please try again.";
 };
 
+const formatDate = (date: string): string => {
+  const [year, month, day] = date.split("-");
+
+  return `${day}-${month}-${year}`;
+};
+
 const CreateTripScheduleModal = ({
   open,
+  ...props
+}: CreateTripScheduleModalProps) => {
+  if (!open) return null;
+
+  return <CreateTripScheduleForm {...props} />;
+};
+
+const CreateTripScheduleForm = ({
   onClose,
   onCreated,
   buses,
   drivers,
   conductors,
   loadingOptions,
-}: CreateTripScheduleModalProps) => {
+}: CreateTripScheduleFormProps) => {
   const [routes, setRoutes] = useState<IRoute[]>([]);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
 
   const {
     register,
     handleSubmit,
     reset,
-    watch,
+    control,
     setValue,
     formState: { errors },
   } = useForm<TripScheduleFormValues>({
@@ -149,11 +172,13 @@ const CreateTripScheduleModal = ({
     defaultValues,
   });
 
-  const selectedDays = watch("operatingDays") ?? [];
+  const selectedDates =
+    useWatch({
+      control,
+      name: "tripDates",
+    }) ?? [];
 
   useEffect(() => {
-    if (!open) return;
-
     let cancelled = false;
 
     const fetchRoutes = async () => {
@@ -174,7 +199,9 @@ const CreateTripScheduleModal = ({
       } catch (error: unknown) {
         if (!cancelled) {
           setRoutes([]);
-          toast.error(getApiErrorMessage(error) || "Failed to load routes");
+          toast.error(
+            getApiErrorMessage(error) || "Failed to load routes",
+          );
         }
       } finally {
         if (!cancelled) {
@@ -188,20 +215,45 @@ const CreateTripScheduleModal = ({
     return () => {
       cancelled = true;
     };
-  }, [open]);
+  }, []);
 
-  useEffect(() => {
-    if (open) {
-      reset(defaultValues);
+  const handleAddDate = () => {
+    if (!selectedDate) {
+      toast.error("Please select a trip date");
+      return;
     }
-  }, [open, reset]);
 
-  const handleDayToggle = (day: OperatingDay) => {
-    const updatedDays = selectedDays.includes(day)
-      ? selectedDays.filter((item) => item !== day)
-      : [...selectedDays, day];
+    if (selectedDate < getTodayDate()) {
+      toast.error("Trip date cannot be in the past");
+      return;
+    }
 
-    setValue("operatingDays", updatedDays, {
+    if (selectedDates.includes(selectedDate)) {
+      toast.error("This date has already been selected");
+      return;
+    }
+
+    if (selectedDates.length >= 180) {
+      toast.error("You cannot select more than 180 trip dates");
+      return;
+    }
+
+    const updatedDates = [...selectedDates, selectedDate].sort();
+
+    setValue("tripDates", updatedDates, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+
+    setSelectedDate("");
+  };
+
+  const handleRemoveDate = (dateToRemove: string) => {
+    const updatedDates = selectedDates.filter(
+      (date) => date !== dateToRemove,
+    );
+
+    setValue("tripDates", updatedDates, {
       shouldValidate: true,
       shouldDirty: true,
     });
@@ -211,6 +263,7 @@ const CreateTripScheduleModal = ({
     if (isSubmitting) return;
 
     reset(defaultValues);
+    setSelectedDate("");
     onClose();
   };
 
@@ -226,9 +279,7 @@ const CreateTripScheduleModal = ({
         driverId: values.driverId,
         conductorId: values.conductorId,
         departureTime: values.departureTime,
-        startDate: values.startDate,
-        endDate: values.endDate,
-        operatingDays: values.operatingDays as OperatingDay[],
+        tripDates: values.tripDates,
         ticketPrice: values.ticketPrice,
       };
 
@@ -237,6 +288,8 @@ const CreateTripScheduleModal = ({
       toast.success("Trip schedule created successfully");
 
       reset(defaultValues);
+      setSelectedDate("");
+
       onCreated();
       onClose();
     } catch (error: unknown) {
@@ -245,8 +298,6 @@ const CreateTripScheduleModal = ({
       setIsSubmitting(false);
     }
   };
-
-  if (!open) return null;
 
   const inputClass =
     "w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-600 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-100";
@@ -279,7 +330,7 @@ const CreateTripScheduleModal = ({
             </div>
 
             <p className="mt-1 text-sm text-gray-500">
-              Configure a recurring bus trip schedule.
+              Select the individual dates for this bus schedule.
             </p>
           </div>
 
@@ -288,6 +339,7 @@ const CreateTripScheduleModal = ({
             onClick={handleClose}
             disabled={isSubmitting}
             className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+            aria-label="Close modal"
           >
             <X size={20} />
           </button>
@@ -385,7 +437,9 @@ const CreateTripScheduleModal = ({
                         disabled={isSubmitting || loadingOptions}
                       >
                         <option value="">
-                          {loadingOptions ? "Loading drivers..." : "Select driver"}
+                          {loadingOptions
+                            ? "Loading drivers..."
+                            : "Select driver"}
                         </option>
 
                         {drivers.map((driver) => (
@@ -458,59 +512,23 @@ const CreateTripScheduleModal = ({
                     Schedule Timing
                   </h3>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className={labelClass}>
-                        Departure Time *
-                      </label>
+                  <div className="max-w-sm">
+                    <label className={labelClass}>
+                      Departure Time *
+                    </label>
 
-                      <input
-                        type="time"
-                        {...register("departureTime")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
+                    <input
+                      type="time"
+                      {...register("departureTime")}
+                      className={inputClass}
+                      disabled={isSubmitting}
+                    />
 
-                      {errors.departureTime && (
-                        <p className={errorClass}>
-                          {errors.departureTime.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Start Date *</label>
-
-                      <input
-                        type="date"
-                        {...register("startDate")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
-
-                      {errors.startDate && (
-                        <p className={errorClass}>
-                          {errors.startDate.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>End Date *</label>
-
-                      <input
-                        type="date"
-                        {...register("endDate")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
-
-                      {errors.endDate && (
-                        <p className={errorClass}>
-                          {errors.endDate.message}
-                        </p>
-                      )}
-                    </div>
+                    {errors.departureTime && (
+                      <p className={errorClass}>
+                        {errors.departureTime.message}
+                      </p>
+                    )}
                   </div>
                 </section>
 
@@ -518,38 +536,96 @@ const CreateTripScheduleModal = ({
 
                 <section>
                   <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                    Operating Days *
+                    Select Trip Dates *
                   </h3>
 
                   <p className="mb-4 text-xs text-gray-500">
-                    Select the days this schedule should operate.
+                    Choose each date on which this bus should operate. You
+                    can select multiple dates individually.
                   </p>
 
-                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                    {WEEKDAYS.map((day) => {
-                      const selected = selectedDays.includes(day.value);
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                    <div className="flex-1">
+                      <label className={labelClass}>
+                        Trip Date
+                      </label>
 
-                      return (
-                        <button
-                          key={day.value}
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleDayToggle(day.value)}
-                          className={`rounded-lg border px-2 py-3 text-sm font-medium transition ${
-                            selected
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : "border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50"
-                          }`}
-                        >
-                          {day.short}
-                        </button>
-                      );
-                    })}
+                      <input
+                        type="date"
+                        value={selectedDate}
+                        min={getTodayDate()}
+                        onChange={(event) =>
+                          setSelectedDate(event.target.value)
+                        }
+                        className={inputClass}
+                        disabled={isSubmitting}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleAddDate}
+                      disabled={isSubmitting || !selectedDate}
+                      className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Plus size={17} />
+                      Add Date
+                    </button>
                   </div>
 
-                  {errors.operatingDays && (
+                  <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-gray-800">
+                        Selected Dates
+                      </p>
+
+                      <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                        {selectedDates.length} / 180
+                      </span>
+                    </div>
+
+                    {selectedDates.length === 0 ? (
+                      <p className="py-3 text-center text-sm text-gray-500">
+                        No trip dates selected yet.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedDates.map((date) => (
+                          <div
+                            key={date}
+                            className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm text-gray-700"
+                          >
+                            <CalendarDays
+                              size={15}
+                              className="text-blue-600"
+                            />
+
+                            <span>{formatDate(date)}</span>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveDate(date)}
+                              disabled={isSubmitting}
+                              className="rounded p-0.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                              aria-label={`Remove ${date}`}
+                            >
+                              <X size={15} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {errors.tripDates && (
                     <p className={errorClass}>
-                      {errors.operatingDays.message}
+                      {errors.tripDates.message}
+                    </p>
+                  )}
+
+                  {errors.tripDates?.root && (
+                    <p className={errorClass}>
+                      {errors.tripDates.root.message}
                     </p>
                   )}
                 </section>

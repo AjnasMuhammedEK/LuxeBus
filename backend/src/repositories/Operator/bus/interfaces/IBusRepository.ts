@@ -35,4 +35,11 @@ export interface IBusRepository {
   busId: string,
   operatorId: string
 ): Promise<IBus | null>;
+
+findAvailableBusById(
+  busId: string,
+  operatorId: string
+): Promise<IBus | null>;
 }
+
+

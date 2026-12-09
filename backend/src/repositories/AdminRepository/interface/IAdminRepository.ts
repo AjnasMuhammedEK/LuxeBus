@@ -1,5 +1,4 @@
 import { OperatorDocument } from "../../../models/Operator";
-import { IBus } from "../../../types/bus";
 import { IOperator } from "../../../types/operator";
 
 export interface IAdminRepository {

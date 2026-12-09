@@ -4,4 +4,5 @@ import type { IPassengerTripSearchQuery } from "../../../../repositories/passeng
 export interface IPassengerTripService {
   getUpcomingTrips(): Promise<ITrip[]>;
   searchTrips(query: IPassengerTripSearchQuery): Promise<ITrip[]>;
+  getTripById(tripId: string): Promise<ITrip | null>;
 }

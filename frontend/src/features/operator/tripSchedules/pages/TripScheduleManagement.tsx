@@ -25,7 +25,6 @@ import DataTable from "@/components/common/tables/DataTable";
 import type { Column } from "@/components/common/tables/DataTable";
 
 import {
-  WEEKDAYS,
   asObject,
   type IScheduleBusRef,
   type IScheduleRouteRef,
@@ -395,29 +394,40 @@ const TripScheduleManagement = () => {
       ),
     },
     {
-      key: "days",
-      header: "Operating Days",
-      render: (schedule) => (
-        <span className="text-slate-600">
-          {WEEKDAYS.filter((day) =>
-            (schedule.operatingDays ?? []).includes(day.value),
-          )
-            .map((day) => day.short)
-            .join(", ") || "—"}
-        </span>
-      ),
-    },
-    {
-      key: "period",
-      header: "Schedule Period",
-      render: (schedule) => (
-        <div className="text-xs text-slate-600">
-          <p>{formatDate(schedule.startDate)}</p>
-          <p className="text-slate-400">
-            to {formatDate(schedule.endDate)}
-          </p>
-        </div>
-      ),
+      key: "tripDates",
+      header: "Selected Trip Dates",
+      render: (schedule) => {
+        const tripDates = [...(schedule.tripDates ?? [])].sort();
+
+        return (
+          <div className="min-w-36">
+            {tripDates.length > 0 ? (
+              <>
+                <div className="flex flex-wrap gap-1">
+                  {tripDates.slice(0, 3).map((date) => (
+                    <span
+                      key={date}
+                      className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700"
+                    >
+                      {formatDate(date)}
+                    </span>
+                  ))}
+                </div>
+
+                <p className="mt-1 text-xs text-slate-400">
+                  {tripDates.length}{" "}
+                  {tripDates.length === 1 ? "trip date" : "trip dates"}
+                  {tripDates.length > 3
+                    ? ` · +${tripDates.length - 3} more`
+                    : ""}
+                </p>
+              </>
+            ) : (
+              <span className="text-slate-400">No dates selected</span>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "price",
@@ -492,8 +502,8 @@ const TripScheduleManagement = () => {
             </h1>
 
             <p className="mt-1 text-sm text-slate-500">
-              Create recurring schedules. Individual trips are
-              generated automatically for each operating date.
+              Create schedules by selecting individual trip dates.
+              Individual trips are generated automatically for each selected date.
             </p>
           </div>
 
@@ -551,7 +561,7 @@ const TripScheduleManagement = () => {
               All Schedules
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Manage your recurring trip schedules here.
+              Manage your selected-date trip schedules here.
             </p>
           </div>
 

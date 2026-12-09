@@ -1,3 +1,4 @@
+
 import {
   X,
   CalendarDays,
@@ -12,7 +13,6 @@ import {
 } from "lucide-react";
 
 import {
-  WEEKDAYS,
   asObject,
   type ITripSchedule,
   type IScheduleRouteRef,
@@ -24,6 +24,12 @@ interface TripScheduleDetailsModalProps {
   open: boolean;
   schedule: ITripSchedule | null;
   onClose: () => void;
+}
+
+interface InfoItemProps {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
 }
 
 const formatDate = (date?: string) => {
@@ -124,6 +130,21 @@ const getRouteLocation = (
   return value.name || "Not available";
 };
 
+const InfoItem = ({ label, value, icon }: InfoItemProps) => (
+  <div className="flex items-start gap-3 rounded-xl border border-gray-100 bg-white p-3">
+    <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
+      {icon}
+    </div>
+
+    <div className="min-w-0">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-gray-800">
+        {value}
+      </p>
+    </div>
+  </div>
+);
+
 const TripScheduleDetailsModal = ({
   open,
   schedule,
@@ -135,34 +156,7 @@ const TripScheduleDetailsModal = ({
 
   const bus = asObject<IScheduleBusRef>(schedule.busId);
 
-  const driver = asObject<IScheduleStaffRef>(schedule.driverId);
-
-  const conductor = asObject<IScheduleStaffRef>(schedule.conductorId);
-
-  const selectedDays = WEEKDAYS.filter((day) =>
-    schedule.operatingDays.includes(day.value),
-  );
-
-  const InfoItem = ({
-    label,
-    value,
-    icon,
-  }: {
-    label: string;
-    value: string;
-    icon: React.ReactNode;
-  }) => (
-    <div className="flex items-start gap-3 rounded-xl border border-gray-100 bg-white p-3">
-      <div className="rounded-lg bg-blue-50 p-2 text-blue-700">{icon}</div>
-
-      <div className="min-w-0">
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="mt-1 break-words text-sm font-semibold text-gray-800">
-          {value}
-        </p>
-      </div>
-    </div>
-  );
+  const tripDates = [...(schedule.tripDates ?? [])].sort();
 
   return (
     <div
@@ -327,18 +321,6 @@ const TripScheduleDetailsModal = ({
                 />
 
                 <InfoItem
-                  label="Start Date"
-                  value={formatDate(schedule.startDate)}
-                  icon={<CalendarDays size={18} />}
-                />
-
-                <InfoItem
-                  label="End Date"
-                  value={formatDate(schedule.endDate)}
-                  icon={<CalendarCheck size={18} />}
-                />
-
-                <InfoItem
                   label="Ticket Price"
                   value={`₹${schedule.ticketPrice.toLocaleString("en-IN")}`}
                   icon={<IndianRupee size={18} />}
@@ -347,27 +329,50 @@ const TripScheduleDetailsModal = ({
             </section>
 
             <section>
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
-                <CalendarCheck size={17} className="text-blue-700" />
-                Operating Days
-              </h3>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                  <CalendarCheck size={17} className="text-blue-700" />
+                  Selected Trip Dates
+                </h3>
 
-              <div className="flex flex-wrap gap-2">
-                {selectedDays.length > 0 ? (
-                  selectedDays.map((day) => (
-                    <span
-                      key={day.value}
-                      className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-2 text-sm font-medium text-blue-700"
-                    >
-                      {day.label}
-                    </span>
-                  ))
-                ) : (
-                  <p className="text-sm text-gray-500">
-                    No operating days selected.
-                  </p>
-                )}
+                <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                  {tripDates.length} Dates
+                </span>
               </div>
+
+              {tripDates.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {tripDates.map((date) => (
+                    <div
+                      key={date}
+                      className="flex items-center gap-3 rounded-lg border border-gray-200 bg-white px-3 py-3"
+                    >
+                      <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
+                        <CalendarDays size={17} />
+                      </div>
+
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">
+                          {formatDate(date)}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          Scheduled trip date
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center">
+                  <CalendarDays
+                    size={24}
+                    className="mx-auto mb-2 text-gray-400"
+                  />
+                  <p className="text-sm text-gray-500">
+                    No trip dates available.
+                  </p>
+                </div>
+              )}
             </section>
 
             <section>

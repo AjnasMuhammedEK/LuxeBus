@@ -28,8 +28,10 @@
     "mongoose": "^9.7.4",
     "multer": "^2.2.0",
     "nodemailer": "^9.0.3",
+    "razorpay": "^2.9.8",
     "redis": "^6.1.0",
     "reflect-metadata": "^0.2.2",
+    "socket.io": "^4.8.4",
     "uuid": "^14.0.1",
     "winston": "^3.19.0",
     "winston-daily-rotate-file": "^5.0.0"

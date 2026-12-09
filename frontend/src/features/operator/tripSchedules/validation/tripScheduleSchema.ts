@@ -1,12 +1,6 @@
 
 import { z } from "zod";
 
-const operatingDaySchema = z
-  .number()
-  .int("Invalid operating day")
-  .min(0, "Invalid operating day")
-  .max(6, "Invalid operating day");
-
 const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
 const isValidDate = (value: string): boolean => {
@@ -60,24 +54,12 @@ export const tripScheduleSchema = z
         "Please enter a valid departure time",
       ),
 
-    startDate: z
-      .string()
-      .min(1, "Please select a start date")
-      .regex(dateRegex, "Invalid start date"),
-
-    endDate: z
-      .string()
-      .min(1, "Please select an end date")
-      .regex(dateRegex, "Invalid end date"),
-
-    operatingDays: z
-      .array(operatingDaySchema)
-      .min(1, "Select at least one operating day")
-      .max(7, "Invalid operating days")
-      .refine(
-        (days) => new Set(days).size === days.length,
-        "Duplicate operating days are not allowed",
-      ),
+    tripDates: z
+      .array(
+        z.string().regex(dateRegex, "Invalid date format"),
+      )
+      .min(1, "Please select at least one trip date")
+      .max(180, "You cannot select more than 180 trip dates"),
 
     ticketPrice: z
       .number({
@@ -88,42 +70,37 @@ export const tripScheduleSchema = z
       .max(100000, "Ticket price cannot exceed ₹1,00,000"),
   })
   .superRefine((data, ctx) => {
-    const validStartDate = isValidDate(data.startDate);
-    const validEndDate = isValidDate(data.endDate);
+    const today = getTodayDate();
 
-    if (data.startDate && dateRegex.test(data.startDate) && !validStartDate) {
+    const uniqueDates = new Set(data.tripDates);
+
+    if (uniqueDates.size !== data.tripDates.length) {
       ctx.addIssue({
         code: "custom",
-        path: ["startDate"],
-        message: "Please enter a valid start date",
+        path: ["tripDates"],
+        message: "Duplicate trip dates are not allowed",
       });
     }
 
-    if (data.endDate && dateRegex.test(data.endDate) && !validEndDate) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endDate"],
-        message: "Please enter a valid end date",
-      });
-    }
-
-    if (validStartDate && data.startDate < getTodayDate()) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["startDate"],
-        message: "Start date cannot be in the past",
-      });
-    }
-
-    if (validStartDate && validEndDate) {
-      if (data.endDate < data.startDate) {
+    data.tripDates.forEach((date, index) => {
+      if (!isValidDate(date)) {
         ctx.addIssue({
           code: "custom",
-          path: ["endDate"],
-          message: "End date must be after or equal to start date",
+          path: ["tripDates", index],
+          message: "Please enter a valid trip date",
+        });
+
+        return;
+      }
+
+      if (date < today) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["tripDates", index],
+          message: "Trip date cannot be in the past",
         });
       }
-    }
+    });
   });
 
 export type TripScheduleFormValues = z.infer<

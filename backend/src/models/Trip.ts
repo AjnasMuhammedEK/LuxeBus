@@ -397,7 +397,7 @@ const tripSchema = new Schema<ITrip>(
       type: String,
       enum: [
         "SCHEDULED",
-        "IN_PROGRESS",
+        "STARTED",
         "COMPLETED",
         "CANCELLED",
       ],

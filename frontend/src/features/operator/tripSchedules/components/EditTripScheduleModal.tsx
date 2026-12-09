@@ -13,11 +13,9 @@ import {
   type TripScheduleFormValues,
 } from "../validation/tripScheduleSchema";
 
-import {
-  WEEKDAYS,
-  type OperatingDay,
-  type ITripSchedule,
-  type IUpdateTripScheduleDTO,
+import type {
+  ITripSchedule,
+  IUpdateTripScheduleDTO,
 } from "@/types/tripSchedule.types";
 
 import type { IRoute } from "@/types/route.types";
@@ -50,9 +48,7 @@ const defaultValues: TripScheduleFormValues = {
   driverId: "",
   conductorId: "",
   departureTime: "",
-  startDate: "",
-  endDate: "",
-  operatingDays: [],
+  tripDates: [],
   ticketPrice: 0,
 };
 
@@ -68,6 +64,12 @@ const getReferenceId = (value: unknown): string => {
   }
 
   return "";
+};
+
+const formatDate = (date: string): string => {
+  const [year, month, day] = date.split("-");
+
+  return `${day}-${month}-${year}`;
 };
 
 const EditTripScheduleModal = ({
@@ -87,15 +89,11 @@ const EditTripScheduleModal = ({
     register,
     handleSubmit,
     reset,
-    watch,
-    setValue,
     formState: { errors },
   } = useForm<TripScheduleFormValues>({
     resolver: zodResolver(tripScheduleSchema),
     defaultValues,
   });
-
-  const selectedDays = watch("operatingDays");
 
   useEffect(() => {
     if (!open) return;
@@ -131,7 +129,7 @@ const EditTripScheduleModal = ({
       }
     };
 
-    fetchRoutes();
+    void fetchRoutes();
 
     return () => {
       cancelled = true;
@@ -147,23 +145,10 @@ const EditTripScheduleModal = ({
       driverId: getReferenceId(schedule.driverId),
       conductorId: getReferenceId(schedule.conductorId),
       departureTime: schedule.departureTime,
-      startDate: schedule.startDate,
-      endDate: schedule.endDate,
-      operatingDays: schedule.operatingDays,
+      tripDates: schedule.tripDates ?? [],
       ticketPrice: schedule.ticketPrice,
     });
   }, [open, schedule, reset]);
-
-  const handleDayToggle = (day: OperatingDay) => {
-    const updatedDays = selectedDays.includes(day)
-      ? selectedDays.filter((item) => item !== day)
-      : [...selectedDays, day];
-
-    setValue("operatingDays", updatedDays, {
-      shouldValidate: true,
-      shouldDirty: true,
-    });
-  };
 
   const handleClose = () => {
     if (isSubmitting) return;
@@ -187,9 +172,6 @@ const EditTripScheduleModal = ({
         driverId: values.driverId,
         conductorId: values.conductorId,
         departureTime: values.departureTime,
-        startDate: values.startDate,
-        endDate: values.endDate,
-        operatingDays: values.operatingDays as OperatingDay[],
         ticketPrice: values.ticketPrice,
       };
 
@@ -229,6 +211,7 @@ const EditTripScheduleModal = ({
   const errorClass = "mt-1 text-xs text-red-500";
 
   const loadingOptions = loadingRoutes;
+  const tripDates = schedule.tripDates ?? [];
 
   return (
     <div
@@ -253,7 +236,7 @@ const EditTripScheduleModal = ({
             </div>
 
             <p className="mt-1 text-sm text-gray-500">
-              Update your recurring trip schedule.
+              Update your trip schedule information.
             </p>
           </div>
 
@@ -392,100 +375,67 @@ const EditTripScheduleModal = ({
                     Schedule Timing
                   </h3>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label className={labelClass}>
-                        Departure Time *
-                      </label>
+                  <div className="max-w-sm">
+                    <label className={labelClass}>
+                      Departure Time *
+                    </label>
 
-                      <input
-                        type="time"
-                        {...register("departureTime")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
+                    <input
+                      type="time"
+                      {...register("departureTime")}
+                      className={inputClass}
+                      disabled={isSubmitting}
+                    />
 
-                      {errors.departureTime && (
-                        <p className={errorClass}>
-                          {errors.departureTime.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Start Date *</label>
-
-                      <input
-                        type="date"
-                        {...register("startDate")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
-
-                      {errors.startDate && (
-                        <p className={errorClass}>
-                          {errors.startDate.message}
-                        </p>
-                      )}
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>End Date *</label>
-
-                      <input
-                        type="date"
-                        {...register("endDate")}
-                        className={inputClass}
-                        disabled={isSubmitting}
-                      />
-
-                      {errors.endDate && (
-                        <p className={errorClass}>
-                          {errors.endDate.message}
-                        </p>
-                      )}
-                    </div>
+                    {errors.departureTime && (
+                      <p className={errorClass}>
+                        {errors.departureTime.message}
+                      </p>
+                    )}
                   </div>
                 </section>
 
                 <div className="border-t border-gray-100" />
 
                 <section>
-                  <h3 className="mb-1 text-sm font-semibold text-gray-900">
-                    Operating Days *
-                  </h3>
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900">
+                      Selected Trip Dates
+                    </h3>
 
-                  <p className="mb-4 text-xs text-gray-500">
-                    Select the days this schedule should operate.
-                  </p>
-
-                  <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-                    {WEEKDAYS.map((day) => {
-                      const selected = selectedDays.includes(day.value);
-
-                      return (
-                        <button
-                          key={day.value}
-                          type="button"
-                          disabled={isSubmitting}
-                          onClick={() => handleDayToggle(day.value)}
-                          className={`rounded-lg border px-2 py-3 text-sm font-medium transition ${
-                            selected
-                              ? "border-blue-600 bg-blue-600 text-white"
-                              : "border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:bg-blue-50"
-                          }`}
-                        >
-                          {day.short}
-                        </button>
-                      );
-                    })}
+                    <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
+                      {tripDates.length} Dates
+                    </span>
                   </div>
 
-                  {errors.operatingDays && (
-                    <p className={errorClass}>
-                      {errors.operatingDays.message}
-                    </p>
-                  )}
+                  <p className="mb-4 text-xs text-gray-500">
+                    These dates are already associated with generated trips.
+                    They cannot be changed from this edit screen.
+                  </p>
+
+                  <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                    {tripDates.length === 0 ? (
+                      <p className="py-3 text-center text-sm text-gray-500">
+                        No trip dates available.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {tripDates.map((date) => (
+                          <div
+                            key={date}
+                            className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm text-gray-700"
+                          >
+                            <CalendarDays
+                              size={15}
+                              className="text-blue-600"
+                            />
+
+                            <span>{formatDate(date)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </section>
 
                 <div className="border-t border-gray-100" />

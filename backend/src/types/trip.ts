@@ -1,3 +1,4 @@
+
 import type { Types } from "mongoose";
 
 import type { IRouteLocation, IRouteStop } from "./route";
@@ -6,7 +7,7 @@ import type { ISeat } from "./seatLayout";
 
 export type TripStatus =
   | "SCHEDULED"
-  | "IN_PROGRESS"
+  | "STARTED"
   | "COMPLETED"
   | "CANCELLED";
 
@@ -39,7 +40,6 @@ export interface ITripStaffSnapshot {
   role: "driver" | "conductor";
 }
 
- 
 export interface ITripSeat extends ISeat {
   status: TripSeatStatus;
   lockedUntil: Date | null;
@@ -68,7 +68,6 @@ export interface ITrip {
   driverSnapshot: ITripStaffSnapshot;
   conductorSnapshot: ITripStaffSnapshot;
 
- 
   seats: ITripSeat[];
 
   ticketPrice: number;
@@ -93,4 +92,13 @@ export interface ITripListResponse {
   trips: ITrip[];
   total: number;
   totalPages: number;
+}
+
+export interface IUpdateTripDTO {
+  busId: string;
+  driverId: string;
+  conductorId: string;
+  departureTime: string;
+  arrivalTime: string;
+  ticketPrice: number;
 }

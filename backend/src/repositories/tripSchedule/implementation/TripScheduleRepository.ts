@@ -78,12 +78,11 @@ export class TripScheduleRepository
       return null;
     }
 
-    const {
-      _id,
-      operatorId: ignoredOperatorId,
-      isDeleted,
-      ...updateData
-    } = data;
+    const updateData = { ...data };
+
+    delete updateData._id;
+    delete updateData.operatorId;
+    delete updateData.isDeleted;
 
     return await this.model
       .findOneAndUpdate(

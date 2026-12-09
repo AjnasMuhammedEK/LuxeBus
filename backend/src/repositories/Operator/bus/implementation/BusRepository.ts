@@ -280,4 +280,19 @@ export class BusRepository
       },
     );
   }
+
+
+async findAvailableBusById(
+  busId: string,
+  operatorId: string,
+): Promise<IBus | null> {
+  return this.model.findOne({
+    _id: busId,
+    operatorId,
+    approvalStatus: "APPROVED",
+    isActive: true,
+    isDeleted: { $ne: true },
+  });
+}
+
 }

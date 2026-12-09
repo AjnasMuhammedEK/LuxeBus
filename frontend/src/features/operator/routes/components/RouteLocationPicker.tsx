@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MapPin, Loader2, Search, X } from "lucide-react";
 import toast from "react-hot-toast";
@@ -12,6 +12,7 @@ interface RouteLocationPickerProps {
   onChange: (location: IRouteLocation | null) => void;
   placeholder?: string;
   disabled?: boolean;
+  variant?: "default" | "hero";
 }
 
 interface PhotonFeature {
@@ -44,6 +45,18 @@ interface DropdownPosition {
   width: number;
 }
 
+interface InputState {
+  sourcePlaceId: string | null;
+  query: string;
+  selected: boolean;
+}
+
+interface SearchState {
+  query: string;
+  results: PhotonFeature[];
+  loading: boolean;
+}
+
 const PHOTON_API_URL = "https://photon.komoot.io/api/";
 
 const RouteLocationPicker = ({
@@ -52,51 +65,83 @@ const RouteLocationPicker = ({
   onChange,
   placeholder = "Search for a location...",
   disabled = false,
+  variant = "default",
 }: RouteLocationPickerProps) => {
+  const isHero = variant === "hero";
+
   const wrapperRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const onChangeRef = useRef(onChange);
 
-  const [query, setQuery] = useState(value?.name ?? "");
-  const [results, setResults] = useState<PhotonFeature[]>([]);
-  const [loading, setLoading] = useState(false);
+  const currentPlaceId = value?.placeId ?? null;
+
+  const [inputState, setInputState] = useState<InputState>(() => ({
+    sourcePlaceId: currentPlaceId,
+    query: value?.name ?? "",
+    selected: Boolean(value),
+  }));
+
+  // Derive the input value from the latest parent value when it changes externally.
+  const inputStateIsCurrent =
+    inputState.sourcePlaceId === currentPlaceId;
+
+  const query = inputStateIsCurrent
+    ? inputState.query
+    : value?.name ?? "";
+
+  const selected = inputStateIsCurrent
+    ? inputState.selected
+    : Boolean(value);
+
+  const [searchState, setSearchState] = useState<SearchState>({
+    query: "",
+    results: [],
+    loading: false,
+  });
+
   const [isOpen, setIsOpen] = useState(false);
-  const [selected, setSelected] = useState(Boolean(value));
+
   const [dropdownPosition, setDropdownPosition] =
     useState<DropdownPosition | null>(null);
 
-  useEffect(() => {
-    onChangeRef.current = onChange;
-  }, [onChange]);
+  const canSearch =
+    !disabled && !selected && query.trim().length >= 3;
 
-  // Keep the input synchronized if the parent resets or changes its value.
-  useEffect(() => {
-    setQuery(value?.name ?? "");
-    setSelected(Boolean(value));
-  }, [value?.placeId]);
+  const results = useMemo(
+    () =>
+      canSearch && searchState.query === query.trim()
+        ? searchState.results
+        : [],
+    [canSearch, searchState.query, searchState.results, query],
+  );
+
+  const loading =
+    canSearch &&
+    searchState.query === query.trim() &&
+    searchState.loading;
 
   // Search Photon after the user pauses typing.
   useEffect(() => {
     const searchQuery = query.trim();
 
     if (disabled || selected || searchQuery.length < 3) {
-      setResults([]);
-      setIsOpen(false);
-      setLoading(false);
       return;
     }
 
     const controller = new AbortController();
 
     const timeoutId = window.setTimeout(async () => {
-      try {
-        setLoading(true);
+      setSearchState({
+        query: searchQuery,
+        results: [],
+        loading: true,
+      });
 
+      try {
         const params = new URLSearchParams({
           q: searchQuery,
           limit: "7",
           lang: "en",
-          countrycode: "IN"
+          countrycode: "IN",
         });
 
         const response = await fetch(
@@ -116,14 +161,26 @@ const RouteLocationPicker = ({
 
         if (controller.signal.aborted) return;
 
-        setResults(data.features ?? []);
-        setIsOpen(true);
+        const features = data.features ?? [];
+
+        setSearchState({
+          query: searchQuery,
+          results: features,
+          loading: false,
+        });
+
+        setIsOpen(features.length > 0);
       } catch (error) {
         if (controller.signal.aborted) return;
 
         console.error("Photon location search failed:", error);
 
-        setResults([]);
+        setSearchState({
+          query: searchQuery,
+          results: [],
+          loading: false,
+        });
+
         setIsOpen(false);
 
         toast.error(
@@ -131,10 +188,6 @@ const RouteLocationPicker = ({
             ? error.message
             : "Location search failed",
         );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
       }
     }, 450);
 
@@ -144,35 +197,49 @@ const RouteLocationPicker = ({
     };
   }, [query, selected, disabled]);
 
-  // Render the suggestions outside the modal's scroll container.
+  // Update dropdown position and listen for viewport changes.
   useEffect(() => {
     if (!isOpen || results.length === 0) {
-      setDropdownPosition(null);
       return;
     }
+
+    let animationFrameId = 0;
 
     const updatePosition = () => {
       const rect = wrapperRef.current?.getBoundingClientRect();
 
       if (!rect) return;
 
+      const width = isHero
+        ? Math.min(Math.max(rect.width, 300), window.innerWidth - 16)
+        : rect.width;
+
+      const left = isHero
+        ? Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+        : rect.left;
+
       setDropdownPosition({
         top: rect.bottom + 6,
-        left: rect.left,
-        width: rect.width,
+        left,
+        width,
       });
     };
 
-    updatePosition();
+    animationFrameId = window.requestAnimationFrame(updatePosition);
 
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
+    const handleViewportChange = () => {
+      updatePosition();
+    };
+
+    window.addEventListener("resize", handleViewportChange);
+    window.addEventListener("scroll", handleViewportChange, true);
 
     return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.cancelAnimationFrame(animationFrameId);
+      window.removeEventListener("resize", handleViewportChange);
+      window.removeEventListener("scroll", handleViewportChange, true);
     };
-  }, [isOpen, results]);
+  }, [isOpen, results, isHero]);
 
   const getLocationDetails = (
     feature: PhotonFeature,
@@ -240,49 +307,92 @@ const RouteLocationPicker = ({
       return;
     }
 
-    setQuery(location.name);
-    setSelected(true);
-    setResults([]);
+    setInputState({
+      sourcePlaceId: location.placeId,
+      query: location.name,
+      selected: true,
+    });
+
+    setSearchState({
+      query: "",
+      results: [],
+      loading: false,
+    });
+
     setIsOpen(false);
     setDropdownPosition(null);
 
-    onChangeRef.current(location);
+    onChange(location);
   };
 
   const handleInputChange = (newValue: string) => {
-    setQuery(newValue);
-    setSelected(false);
+    setInputState({
+      sourcePlaceId: null,
+      query: newValue,
+      selected: false,
+    });
+
     setIsOpen(true);
 
     // A previous selection is no longer valid after editing the text.
     if (value) {
-      onChangeRef.current(null);
+      onChange(null);
     }
   };
 
   const clearLocation = () => {
-    setQuery("");
-    setSelected(false);
-    setResults([]);
+    setInputState({
+      sourcePlaceId: null,
+      query: "",
+      selected: false,
+    });
+
+    setSearchState({
+      query: "",
+      results: [],
+      loading: false,
+    });
+
     setIsOpen(false);
-    onChangeRef.current(null);
+    setDropdownPosition(null);
+
+    onChange(null);
+
     inputRef.current?.focus();
   };
 
+  const LeadingIcon = isHero ? MapPin : Search;
+
   return (
-    <div className="w-full space-y-2">
-      <label className="block text-sm font-medium text-slate-700">
+    <div className={`w-full ${isHero ? "space-y-1" : "space-y-2"}`}>
+      <label
+        className={
+          isHero
+            ? "block text-[11px] font-semibold uppercase tracking-wider text-slate-400"
+            : "block text-sm font-medium text-slate-700"
+        }
+      >
         {label}
       </label>
 
       <div
         ref={wrapperRef}
-        className={`relative w-full rounded-lg border border-slate-200 bg-white transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100 ${
-          disabled ? "pointer-events-none opacity-60" : ""
-        }`}
+        className={`relative w-full transition ${
+          isHero
+            ? "bg-transparent"
+            : "rounded-lg border border-slate-200 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"
+        } ${disabled ? "pointer-events-none opacity-60" : ""}`}
       >
-        <div className="flex min-h-[44px] items-center gap-2 px-3">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <div
+          className={`flex items-center gap-2 ${
+            isHero ? "min-h-[40px]" : "min-h-[44px] px-3"
+          }`}
+        >
+          <LeadingIcon
+            className={`h-4 w-4 shrink-0 ${
+              isHero ? "text-amber-500" : "text-slate-400"
+            }`}
+          />
 
           <input
             ref={inputRef}
@@ -299,11 +409,19 @@ const RouteLocationPicker = ({
                 setIsOpen(true);
               }
             }}
-            className="h-[42px] min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none placeholder:text-slate-400"
+            className={`min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-400 ${
+              isHero
+                ? "h-[40px] text-[15px] font-semibold text-slate-800 placeholder:font-medium"
+                : "h-[42px] text-sm text-slate-700"
+            }`}
           />
 
           {loading && (
-            <Loader2 className="h-4 w-4 animate-spin text-blue-500" />
+            <Loader2
+              className={`h-4 w-4 animate-spin ${
+                isHero ? "text-amber-500" : "text-blue-500"
+              }`}
+            />
           )}
 
           {query && !loading && (
@@ -332,9 +450,11 @@ const RouteLocationPicker = ({
               width: dropdownPosition.width,
               zIndex: 9999,
             }}
-            className="max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-xl"
+            className={`max-h-64 overflow-y-auto border border-slate-200 bg-white py-1 shadow-xl ${
+              isHero ? "rounded-xl" : "rounded-lg"
+            }`}
           >
-            {results.map((feature, index) => {
+            {results.map((feature) => {
               const location = getLocationDetails(feature);
 
               if (!location) return null;
@@ -344,9 +464,15 @@ const RouteLocationPicker = ({
                   key={location.placeId}
                   type="button"
                   onClick={() => handleSelect(feature)}
-                  className="flex w-full items-start gap-3 px-3 py-3 text-left transition hover:bg-blue-50"
+                  className={`flex w-full items-start gap-3 px-3 py-3 text-left transition ${
+                    isHero ? "hover:bg-amber-50" : "hover:bg-blue-50"
+                  }`}
                 >
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
+                  <MapPin
+                    className={`mt-0.5 h-4 w-4 shrink-0 ${
+                      isHero ? "text-amber-500" : "text-blue-500"
+                    }`}
+                  />
 
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-slate-800">
@@ -367,6 +493,7 @@ const RouteLocationPicker = ({
       {!loading &&
         !selected &&
         query.trim().length >= 3 &&
+        searchState.query === query.trim() &&
         results.length === 0 &&
         !isOpen && (
           <p className="text-xs text-slate-500">
@@ -374,7 +501,18 @@ const RouteLocationPicker = ({
           </p>
         )}
 
-      {value && (
+      {/* Hero: one-line address under the field */}
+      {isHero && value && (
+        <p
+          className="truncate pl-6 text-xs text-slate-400"
+          title={value.address}
+        >
+          {value.address}
+        </p>
+      )}
+
+      {/* Default: original selected-location box */}
+      {!isHero && value && (
         <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
 
@@ -399,9 +537,12 @@ const RouteLocationPicker = ({
         </div>
       )}
 
-      <p className="text-[10px] text-slate-400">
-        Location data © OpenStreetMap contributors
-      </p>
+      {/* In the hero, the parent shows this attribution once */}
+      {!isHero && (
+        <p className="text-[10px] text-slate-400">
+          Location data © OpenStreetMap contributors
+        </p>
+      )}
     </div>
   );
 };

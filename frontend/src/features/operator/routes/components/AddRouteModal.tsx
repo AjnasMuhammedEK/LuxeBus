@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode, FormEvent } from "react";
 
 import {
@@ -39,6 +39,8 @@ interface AddRouteModalProps {
   onClose: () => void;
   onCreated: () => void;
 }
+
+type AddRouteFormProps = Omit<AddRouteModalProps, "open">;
 
 const emptyLocation: LocationForm = {
   name: "",
@@ -113,6 +115,20 @@ const AddRouteModal = ({
   onClose,
   onCreated,
 }: AddRouteModalProps) => {
+  if (!open) return null;
+
+  return (
+    <AddRouteForm
+      onClose={onClose}
+      onCreated={onCreated}
+    />
+  );
+};
+
+const AddRouteForm = ({
+  onClose,
+  onCreated,
+}: AddRouteFormProps) => {
   const [routeName, setRouteName] = useState("");
 
   const [origin, setOrigin] =
@@ -128,19 +144,6 @@ const AddRouteModal = ({
   const [durationMinutes, setDurationMinutes] = useState("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-
-    setRouteName("");
-    setOrigin({ ...emptyLocation });
-    setDestination({ ...emptyLocation });
-    setStops([]);
-    setDistanceKm("");
-    setDurationHours("");
-    setDurationMinutes("");
-    setIsSubmitting(false);
-  }, [open]);
 
   const updateOrigin = (location: IRouteLocation | null) => {
     setOrigin(toLocationForm(location));
@@ -370,8 +373,6 @@ const AddRouteModal = ({
       setIsSubmitting(false);
     }
   };
-
-  if (!open) return null;
 
   return (
     <div

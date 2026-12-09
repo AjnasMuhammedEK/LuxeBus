@@ -10,6 +10,9 @@ import { BusController } from "../controller/operator/Bus/implimentation/BusCont
 import { RouteController } from "../controller/operator/Route/implementation/RouteController";
  
 import { TripScheduleController } from "../controller/operator/tripSchedule/implementation/TripScheduleController";
+import { TripController } from "../controller/operator/trip/implementation/TripController";
+import { OperatorBookingController } from "../controller/operator/booking/implementation/OperatorBookingController";
+import { OperatorNotificationController } from "../controller/operator/notification/implementation/OperatorNotificationController";
 
 const router = Router();
 
@@ -23,11 +26,22 @@ const seatLayoutController = container.get<SeatLayoutController>(
   TYPES.SeatLayoutController,
 );
 
+const operatorNotificationController =container.get<OperatorNotificationController>(TYPES.OperatorNotificationController);
+
 const busController = container.get<BusController>(TYPES.BusController);
 
 const routeController = container.get<RouteController>(TYPES.RouteController);
  
 const tripScheduleController = container.get<TripScheduleController>(TYPES.TripScheduleController)
+
+const operatorBookingController = container.get<OperatorBookingController>(
+  TYPES.OperatorBookingController,
+);
+
+const tripController = container.get<TripController>(
+  TYPES.TripController,
+);
+
 router.post(
   "/staffRegister",
   upload.fields([
@@ -178,6 +192,60 @@ router.delete(
   "/trip-schedules/:scheduleId",
   authMiddleware,
   tripScheduleController.deleteSchedule
+);
+
+
+router.get("/getTrips", authMiddleware, tripController.getTrips);
+
+router.get(
+  "/getTrip/:tripId",
+  authMiddleware,
+  tripController.getTripById,
+);
+
+router.patch(
+  "/updateTripStatus/:tripId",
+  authMiddleware,
+  tripController.updateTripStatus,
+);
+
+
+
+router.patch(
+  "/updateTrip/:tripId",
+  authMiddleware,
+  tripController.updateTrip,
+);
+
+router.get(
+  "/bookings",
+  authMiddleware,
+  operatorBookingController.getBookings,
+);
+
+router.get(
+  "/bookings/:bookingId",
+  authMiddleware,
+  operatorBookingController.getBookingDetails,
+);
+
+
+router.get(
+  "/notifications",
+  authMiddleware,
+  operatorNotificationController.getNotifications,
+);
+
+router.patch(
+  "/notifications/:notificationId/read",
+  authMiddleware,
+  operatorNotificationController.markAsRead,
+);
+
+router.patch(
+  "/notifications/read-all",
+  authMiddleware,
+  operatorNotificationController.markAllAsRead,
 );
 
 

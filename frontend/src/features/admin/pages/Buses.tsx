@@ -14,7 +14,7 @@ import type {
 
 const LIMIT = 10;
 
-export const statusStyles: Record<BusApprovalStatus, string> = {
+const statusStyles: Record<BusApprovalStatus, string> = {
   PENDING: "bg-amber-50 text-amber-700 border-amber-300",
   APPROVED: "bg-green-50 text-green-700 border-green-300",
   REJECTED: "bg-red-50 text-red-700 border-red-300",
@@ -27,7 +27,6 @@ const FILTERS: { label: string; value?: BusApprovalStatus }[] = [
   { label: "Rejected", value: "REJECTED" },
 ];
 
-// Same helper as the operators page – move it to a shared util if you like
 const getPageNumbers = (current: number, total: number): (number | "...")[] => {
   if (total <= 5) return Array.from({ length: total }, (_, i) => i + 1);
   if (current <= 3) return [1, 2, 3, 4, "...", total];
@@ -317,7 +316,10 @@ const Buses = () => {
 
               {getPageNumbers(page, totalPages).map((p, i) =>
                 p === "..." ? (
-                  <span key={`dots-${i}`} className="px-1 text-xs text-slate-400">
+                  <span
+                    key={`dots-${i}`}
+                    className="px-1 text-xs text-slate-400"
+                  >
                     …
                   </span>
                 ) : (
@@ -333,7 +335,7 @@ const Buses = () => {
                   >
                     {p}
                   </button>
-                )
+                ),
               )}
 
               <button

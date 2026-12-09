@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -40,7 +39,7 @@ const PassengerTrips = () => {
 
       if (!from || !to || !date) {
         throw new Error(
-          "Please select your departure location, destination, and travel date."
+          "Please select your departure location, destination, and travel date.",
         );
       }
 
@@ -64,7 +63,13 @@ const PassengerTrips = () => {
   }, [from, to, date]);
 
   useEffect(() => {
-    void fetchTrips();
+    const timeoutId = window.setTimeout(() => {
+      void fetchTrips();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, [fetchTrips]);
 
   return (

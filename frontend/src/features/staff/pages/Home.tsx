@@ -1,168 +1,378 @@
-import { useMemo, useState } from 'react'
-import { MapPin, ArrowRight, ScanLine, Search, Armchair, CheckCircle2, ClipboardList } from 'lucide-react'
 
-type PassengerType = 'Regular' | 'Premium Gold' | 'VIP Lounge Access'
+import { useCallback, useEffect, useState } from "react";
+import {
+  Search,
+  BusFront,
+  RefreshCw,
+  Loader2,
+  CalendarDays,
+} from "lucide-react";
+import toast from "react-hot-toast";
 
-type Passenger = {
-  id: string
-  seat: string
-  name: string
-  pnr: string
-  type: PassengerType
-}
+import StaffTripCard from "../components/StaffTripCard";
+import StaffTripDetailsModal from "../components/StaffTripDetailsModal";
 
-// TODO: replace with data from your API
-const trip = {
-  id: 'LX-501',
-  from: 'Kochi (Cochin)',
-  to: 'Bangalore Majestic',
-  totalSeats: 36,
-}
+import { getAssignedTrips } from "../services/staffTripService";
 
-const passengers: Passenger[] = [
-  { id: '1', seat: '04A', name: 'Aditi Sharma', pnr: 'LX889210', type: 'Regular' },
-  { id: '2', seat: '05C', name: 'Rahul Varma', pnr: 'LX889245', type: 'Premium Gold' },
-  { id: '3', seat: '12B', name: 'Meera Krishnan', pnr: 'LX889212', type: 'Regular' },
-  { id: '4', seat: '02A', name: 'Vikram Singh', pnr: 'LX889201', type: 'VIP Lounge Access' },
-]
+import type { IStaffTrip } from "@/types/staffTrip.types";
 
-const StaffHome = () => {
-  const [search, setSearch] = useState('')
+const PAGE_SIZE = 6;
 
-  const booked = 29
-  const available = trip.totalSeats - booked
-  const filled = trip.totalSeats - available
+type TripFilter = "" | "SCHEDULED" | "STARTED";
 
-  const filteredPassengers = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return passengers
+const getTripDateTime = (trip: IStaffTrip): number => {
+  const date = new Date(trip.tripDate);
 
-    return passengers.filter(
-      (p) =>
-        p.name.toLowerCase().includes(query) ||
-        p.seat.toLowerCase().includes(query) ||
-        p.pnr.toLowerCase().includes(query)
-    )
-  }, [search])
-
-  const handleQuickScan = () => {
-    // TODO: open QR / ticket scanner
-    console.log('Quick scan clicked')
+  if (Number.isNaN(date.getTime())) {
+    return 0;
   }
 
-  const stats = [
-    {
-      label: 'Seat Availability',
-      value: `${filled}/${trip.totalSeats}`,
-      sub: 'Seats Filled',
-      valueClass: 'text-blue-900',
-      icon: Armchair,
-    },
-    {
-      label: 'Booked',
-      value: booked,
-      valueClass: 'text-emerald-700',
-      icon: CheckCircle2,
-    },
-    {
-      label: 'Available',
-      value: available,
-      valueClass: 'text-amber-700',
-      icon: ClipboardList,
-    },
-  ]
+  const [hours = "0", minutes = "0"] = (
+    trip.departureTime || "00:00"
+  ).split(":");
+
+  date.setHours(Number(hours), Number(minutes), 0, 0);
+
+  return date.getTime();
+};
+
+const sortActiveTrips = (trips: IStaffTrip[]): IStaffTrip[] => {
+  return [...trips].sort((first, second) => {
+    const firstPriority = first.status === "STARTED" ? 0 : 1;
+    const secondPriority = second.status === "STARTED" ? 0 : 1;
+
+    if (firstPriority !== secondPriority) {
+      return firstPriority - secondPriority;
+    }
+
+    return getTripDateTime(first) - getTripDateTime(second);
+  });
+};
+
+const Home = () => {
+  const [trips, setTrips] = useState<IStaffTrip[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+
+  const [selectedStatus, setSelectedStatus] =
+    useState<TripFilter>("");
+
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(
+    null,
+  );
+
+  const [page, setPage] = useState(1);
+
+  const fetchTrips = useCallback(async () => {
+    try {
+      setLoading(true);
+
+      const [startedResponse, scheduledResponse] = await Promise.all([
+        getAssignedTrips({
+          page: 1,
+          limit: 100,
+          search,
+          status: "STARTED",
+        }),
+
+        getAssignedTrips({
+          page: 1,
+          limit: 100,
+          search,
+          status: "SCHEDULED",
+        }),
+      ]);
+
+      const combinedTrips = [
+        ...startedResponse.trips,
+        ...scheduledResponse.trips,
+      ];
+
+      const uniqueTrips = Array.from(
+        new Map(
+          combinedTrips.map((trip) => [trip._id, trip]),
+        ).values(),
+      );
+
+      const sortedTrips = sortActiveTrips(uniqueTrips);
+
+      setTrips(sortedTrips);
+    } catch (error: unknown) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch trips",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  // Initial fetch and search-based refresh.
+  // Defer execution so state updates do not happen synchronously
+  // inside the effect.
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => {
+      void fetchTrips();
+    }, 0);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [fetchTrips]);
+
+  const filteredTrips = trips.filter((trip) => {
+    if (!selectedStatus) {
+      return true;
+    }
+
+    return trip.status === selectedStatus;
+  });
+
+  const total = filteredTrips.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  const currentPage = Math.min(page, totalPages);
+
+  const paginatedTrips = filteredTrips.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const startedTripsCount = trips.filter(
+    (trip) => trip.status === "STARTED",
+  ).length;
+
+  const scheduledTripsCount = trips.filter(
+    (trip) => trip.status === "SCHEDULED",
+  ).length;
+
+  const handleSearch = (value: string) => {
+    setSearch(value);
+    setPage(1);
+  };
+
+  const handleStatusChange = (value: string) => {
+    setSelectedStatus(value as TripFilter);
+    setPage(1);
+  };
+
+  const handleTripsUpdated = async () => {
+    await fetchTrips();
+  };
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-blue-900">Active Duty - Trip #{trip.id}</h1>
-          <div className="mt-1.5 flex items-center gap-2 text-sm text-slate-600">
-            <MapPin className="h-4 w-4 text-blue-900" />
-            <span>{trip.from}</span>
-            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-            <span>{trip.to}</span>
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-7xl">
+        {/* Header */}
+
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-sm font-medium text-[#C9A227]">
+              STAFF DASHBOARD
+            </p>
+
+            <h1 className="mt-1 text-2xl font-bold text-[#0B1F3A] sm:text-3xl">
+              My Assigned Trips
+            </h1>
+
+            <p className="mt-2 text-sm text-gray-500">
+              Manage your active trips and passenger boarding activities.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void fetchTrips()}
+            disabled={loading}
+            className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-50"
+          >
+            <RefreshCw
+              size={16}
+              className={loading ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
+        </div>
+
+        {/* Statistics */}
+
+        <div className="mt-7 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">
+                  Total Active Trips
+                </p>
+                <h2 className="mt-2 text-3xl font-bold text-[#0B1F3A]">
+                  {trips.length}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+                <BusFront size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">
+                  Started Trips
+                </p>
+                <h2 className="mt-2 text-3xl font-bold text-amber-600">
+                  {startedTripsCount}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-amber-50 p-3 text-amber-700">
+                <BusFront size={24} />
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500">
+                  Scheduled Trips
+                </p>
+                <h2 className="mt-2 text-3xl font-bold text-blue-700">
+                  {scheduledTripsCount}
+                </h2>
+              </div>
+
+              <div className="rounded-xl bg-blue-50 p-3 text-blue-700">
+                <CalendarDays size={24} />
+              </div>
+            </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleQuickScan}
-          className="flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-900 px-5 text-sm font-semibold text-white shadow-md shadow-blue-900/20 transition-colors hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-        >
-          <ScanLine className="h-4 w-4" />
-          Quick Scan
-        </button>
-      </div>
+        {/* Search and filter */}
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {stats.map(({ label, value, sub, valueClass, icon: Icon }) => (
-          <div
-            key={label}
-            className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
-          >
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</p>
-              <p className={`mt-2 text-3xl font-bold ${valueClass}`}>{value}</p>
-              {sub && <p className="mt-0.5 text-[11px] font-semibold text-slate-600">{sub}</p>}
-            </div>
-            <Icon className="h-6 w-6 text-slate-300" />
-          </div>
-        ))}
-      </div>
+        <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search
+              size={19}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            />
 
-      {/* Passengers list */}
-      <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Passengers List</h2>
-
-          <div className="flex h-9 w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 transition-shadow focus-within:border-blue-400 focus-within:ring-1 focus-within:ring-blue-100 sm:w-64">
-            <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search passenger..."
-              className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              onChange={(event) => handleSearch(event.target.value)}
+              placeholder="Search route or bus number..."
+              className="w-full rounded-lg border border-gray-300 bg-white py-3 pl-10 pr-4 text-sm outline-none focus:border-[#0B1F3A]"
             />
           </div>
+
+          <select
+            value={selectedStatus}
+            onChange={(event) => handleStatusChange(event.target.value)}
+            className="rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#0B1F3A]"
+          >
+            <option value="">All Active Trips</option>
+            <option value="SCHEDULED">Scheduled</option>
+            <option value="STARTED">Started</option>
+          </select>
         </div>
 
-        <div className="flex flex-col gap-3 p-5">
-          {filteredPassengers.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">No passengers found.</p>
+        {/* Trips */}
+
+        <div className="mt-7">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-gray-900">
+                {selectedStatus === "SCHEDULED"
+                  ? "Scheduled Trips"
+                  : selectedStatus === "STARTED"
+                    ? "Started Trips"
+                    : "Active Trips"}
+              </h2>
+
+              <p className="mt-1 text-xs text-gray-500">
+                Started trips appear first, followed by upcoming scheduled trips.
+              </p>
+            </div>
+
+            <p className="text-xs text-gray-500">
+              {total} trips found
+            </p>
+          </div>
+
+          {loading ? (
+            <div className="flex min-h-64 items-center justify-center">
+              <Loader2 className="h-9 w-9 animate-spin text-[#0B1F3A]" />
+            </div>
+          ) : paginatedTrips.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-300 bg-white py-16 text-center">
+              <BusFront className="mx-auto h-10 w-10 text-gray-300" />
+
+              <h3 className="mt-4 font-semibold text-gray-800">
+                No active trips found
+              </h3>
+
+              <p className="mt-2 text-sm text-gray-500">
+                {selectedStatus === "SCHEDULED"
+                  ? "You do not have any scheduled trips."
+                  : selectedStatus === "STARTED"
+                    ? "You do not have any started trips."
+                    : "Your scheduled and started trips will appear here."}
+              </p>
+            </div>
           ) : (
-            filteredPassengers.map((p) => {
-              const isSpecial = p.type !== 'Regular'
-
-              return (
-                <div
-                  key={p.id}
-                  className={`flex items-center gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3 ${
-                    isSpecial ? 'border-l-4 border-l-amber-700' : ''
-                  }`}
-                >
-                  <div className="flex h-10 w-12 shrink-0 flex-col items-center justify-center rounded-md bg-slate-100">
-                    <span className="text-[8px] font-semibold uppercase text-slate-500">Seat</span>
-                    <span className="text-sm font-bold text-slate-900">{p.seat}</span>
-                  </div>
-
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{p.name}</p>
-                    <p className="text-[11px] text-slate-500">
-                      PNR: {p.pnr} &bull; {p.type}
-                    </p>
-                  </div>
-                </div>
-              )
-            })
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {paginatedTrips.map((trip) => (
+                <StaffTripCard
+                  key={trip._id}
+                  trip={trip}
+                  onView={setSelectedTripId}
+                />
+              ))}
+            </div>
           )}
         </div>
-      </div>
-    </div>
-  )
-}
 
-export default StaffHome
+        {/* Pagination */}
+
+        {totalPages > 1 && (
+          <div className="mt-7 flex items-center justify-center gap-4">
+            <button
+              type="button"
+              disabled={currentPage <= 1 || loading}
+              onClick={() => setPage((previous) => previous - 1)}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40"
+            >
+              Previous
+            </button>
+
+            <span className="text-sm text-gray-600">
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <button
+              type="button"
+              disabled={currentPage >= totalPages || loading}
+              onClick={() => setPage((previous) => previous + 1)}
+              className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        )}
+      </div>
+
+      {selectedTripId && (
+        <StaffTripDetailsModal
+          tripId={selectedTripId}
+          onClose={() => setSelectedTripId(null)}
+          onUpdated={handleTripsUpdated}
+        />
+      )}
+    </div>
+  );
+};
+
+export default Home;

@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { X, Eye, EyeOff } from "lucide-react";
 import toast from "react-hot-toast";
@@ -31,28 +32,62 @@ const FIELDS: { name: FieldName; label: string; placeholder: string }[] = [
   },
 ];
 
+const getErrorMessage = (error: unknown): string => {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "response" in error
+  ) {
+    const response = error.response;
+
+    if (
+      typeof response === "object" &&
+      response !== null &&
+      "data" in response
+    ) {
+      const data = response.data;
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "message" in data &&
+        typeof data.message === "string"
+      ) {
+        return data.message;
+      }
+    }
+  }
+
+  return "Unable to change password. Please try again.";
+};
+
 const ChangePasswordModal = ({ onClose, onChanged }: Props) => {
   const [form, setForm] = useState<Record<FieldName, string>>({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
+
   const [visible, setVisible] = useState<Record<FieldName, boolean>>({
     currentPassword: false,
     newPassword: false,
     confirmPassword: false,
   });
+
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+
     window.addEventListener("keydown", onKey);
+
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const name = e.target.name as FieldName;
+
     setForm((f) => ({ ...f, [name]: e.target.value }));
     setErrors((er) => ({ ...er, [name]: "" }));
   };
@@ -60,55 +95,58 @@ const ChangePasswordModal = ({ onClose, onChanged }: Props) => {
   const validate = () => {
     const next: Partial<Record<FieldName, string>> = {};
 
-    if (!form.currentPassword) next.currentPassword = "Enter your current password";
+    if (!form.currentPassword) {
+      next.currentPassword = "Enter your current password";
+    }
 
-    if (form.newPassword.length < 8)
+    if (form.newPassword.length < 8) {
       next.newPassword = "Password must be at least 8 characters";
-    else if (!/[A-Za-z]/.test(form.newPassword) || !/[0-9]/.test(form.newPassword))
+    } else if (
+      !/[A-Za-z]/.test(form.newPassword) ||
+      !/[0-9]/.test(form.newPassword)
+    ) {
       next.newPassword = "Use both letters and numbers";
-    else if (form.newPassword === form.currentPassword)
+    } else if (form.newPassword === form.currentPassword) {
       next.newPassword = "New password must be different from current";
+    }
 
-    if (form.confirmPassword !== form.newPassword)
+    if (form.confirmPassword !== form.newPassword) {
       next.confirmPassword = "Passwords do not match";
+    }
 
     setErrors(next);
+
     return Object.keys(next).length === 0;
   };
 
-const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-  e.preventDefault();
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
 
-  if (!validate()) return;
+    if (!validate()) return;
 
-  try {
-    setSaving(true);
+    try {
+      setSaving(true);
 
-    const response = await changeMyPassword({
-      currentPassword: form.currentPassword,
-      newPassword: form.newPassword,
-    });
+      const response = await changeMyPassword({
+        currentPassword: form.currentPassword,
+        newPassword: form.newPassword,
+      });
 
-    if (!response.success) {
-      toast.error(response.message || "Password change failed");
-      return;
+      if (!response.success) {
+        toast.error(response.message || "Password change failed");
+        return;
+      }
+
+      toast.success(response.message || "Password changed successfully");
+
+      onChanged();
+      onClose();
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setSaving(false);
     }
-
-    toast.success(response.message || "Password changed successfully");
-
-    onChanged();
-    onClose();
-
-  } catch (error: any) {
-    toast.error(
-      error.response?.data?.message ||
-      "Unable to change password. Please try again."
-    );
-  } finally {
-    setSaving(false);
-  }
-};
- 
+  };
 
   return (
     <div
@@ -120,6 +158,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
           <h2 className="text-base font-semibold text-white">
             Change Password
           </h2>
+
           <button
             type="button"
             onClick={onClose}
@@ -135,6 +174,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
               <label className="mb-1.5 block text-xs font-medium text-slate-500">
                 {f.label}
               </label>
+
               <div className="relative">
                 <input
                   name={f.name}
@@ -149,13 +189,16 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
                   }
                   className={inputClass}
                 />
+
                 <button
                   type="button"
                   onClick={() =>
                     setVisible((v) => ({ ...v, [f.name]: !v[f.name] }))
                   }
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={visible[f.name] ? "Hide password" : "Show password"}
+                  aria-label={
+                    visible[f.name] ? "Hide password" : "Show password"
+                  }
                 >
                   {visible[f.name] ? (
                     <EyeOff className="h-4 w-4" />
@@ -164,8 +207,11 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
                   )}
                 </button>
               </div>
+
               {errors[f.name] && (
-                <p className="mt-1 text-xs text-red-600">{errors[f.name]}</p>
+                <p className="mt-1 text-xs text-red-600">
+                  {errors[f.name]}
+                </p>
               )}
             </div>
           ))}
@@ -179,6 +225,7 @@ const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
             >
               Cancel
             </button>
+
             <button
               type="submit"
               disabled={saving}

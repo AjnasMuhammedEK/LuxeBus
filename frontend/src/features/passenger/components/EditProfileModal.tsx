@@ -16,6 +16,35 @@ interface Props {
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500";
 
+const getErrorMessage = (error: unknown): string => {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "response" in error
+  ) {
+    const response = error.response;
+
+    if (
+      typeof response === "object" &&
+      response !== null &&
+      "data" in response
+    ) {
+      const data = response.data;
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "message" in data &&
+        typeof data.message === "string"
+      ) {
+        return data.message;
+      }
+    }
+  }
+
+  return "Unable to update profile. Please try again.";
+};
+
 const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
   const [form, setForm] = useState({
     name: profile.name,
@@ -25,7 +54,6 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  // Close modal when Escape is pressed
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !saving) {
@@ -97,13 +125,9 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
 
       toast.success(response.message || "Profile updated successfully");
 
-      // Send updated user details to the parent component
       onUpdated(response.data);
-    } catch (error: any) {
-      toast.error(
-        error.response?.data?.message ||
-          "Unable to update profile. Please try again."
-      );
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -119,7 +143,6 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
       }}
     >
       <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl">
-        {/* Header */}
         <div className="flex items-center justify-between bg-blue-950 px-6 py-4">
           <h2 className="text-base font-semibold text-white">
             Edit Profile
@@ -135,9 +158,7 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 p-6">
-          {/* Full Name */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Full Name
@@ -157,7 +178,6 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
             )}
           </div>
 
-          {/* Email */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Email Address (cannot be changed)
@@ -170,7 +190,6 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
             />
           </div>
 
-          {/* Phone Number */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-500">
               Phone Number
@@ -190,7 +209,6 @@ const EditProfileModal = ({ profile, onClose, onUpdated }: Props) => {
             )}
           </div>
 
-          {/* Actions */}
           <div className="mt-2 flex justify-end gap-2">
             <button
               type="button"

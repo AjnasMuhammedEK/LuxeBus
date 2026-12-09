@@ -1,20 +1,3 @@
-/* Operating Days */
-
-export type OperatingDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-
-export const WEEKDAYS = [
-  { value: 0, label: "Sunday", short: "Sun" },
-  { value: 1, label: "Monday", short: "Mon" },
-  { value: 2, label: "Tuesday", short: "Tue" },
-  { value: 3, label: "Wednesday", short: "Wed" },
-  { value: 4, label: "Thursday", short: "Thu" },
-  { value: 5, label: "Friday", short: "Fri" },
-  { value: 6, label: "Saturday", short: "Sat" },
-] satisfies {
-  value: OperatingDay;
-  label: string;
-  short: string;
-}[];
 
 export interface IScheduleRouteRef {
   _id?: string;
@@ -23,6 +6,7 @@ export interface IScheduleRouteRef {
   origin?: { name: string } | string;
   destination?: { name: string } | string;
 }
+
 export interface IScheduleBusRef {
   registrationNumber: string;
   manufacturer: string;
@@ -50,10 +34,7 @@ export interface ITripSchedule {
 
   departureTime: string;
 
-  startDate: string;
-  endDate: string;
-
-  operatingDays: OperatingDay[];
+  tripDates: string[];
 
   ticketPrice: number;
 
@@ -72,10 +53,7 @@ export interface ICreateTripScheduleDTO {
 
   departureTime: string;
 
-  startDate: string;
-  endDate: string;
-
-  operatingDays: OperatingDay[];
+  tripDates: string[];
 
   ticketPrice: number;
 }

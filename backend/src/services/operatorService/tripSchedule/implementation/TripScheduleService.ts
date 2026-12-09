@@ -4,24 +4,23 @@ import { Types } from "mongoose";
 
 import { TYPES } from "../../../../DI/types";
 
-import { ITripScheduleService } from "../interfaces/ITripScheduleService";
+import type { ITripScheduleService } from "../interfaces/ITripScheduleService";
 
-import { ITripScheduleRepository } from "../../../../repositories/tripSchedule/interfaces/ITripScheduleRepository";
-import { ITripRepository } from "../../../../repositories/trip/interfaces/ITripRepository";  
-import { IBusRepository } from "../../../../repositories/Operator/bus/interfaces/IBusRepository";
-import { IStaffRepository } from "../../../../repositories/syaffRepository/interface/IStaffRepository";
-import { IRouteRepository } from "../../../../repositories/route/interfaces/IRouteRepository";
+import type { ITripScheduleRepository } from "../../../../repositories/tripSchedule/interfaces/ITripScheduleRepository";
+import type { ITripRepository } from "../../../../repositories/trip/interfaces/ITripRepository";
+import type { IBusRepository } from "../../../../repositories/Operator/bus/interfaces/IBusRepository";
+import type { IStaffRepository } from "../../../../repositories/syaffRepository/interface/IStaffRepository";
+import type { IRouteRepository } from "../../../../repositories/route/interfaces/IRouteRepository";
 
-import {
+import type {
   ITripSchedule,
   ICreateTripScheduleDTO,
-  OperatingDay,
 } from "../../../../types/tripSchedule";
 
-import { ITrip } from "../../../../types/trip";
-import { IRoute } from "../../../../types/route";
-import { IBus } from "../../../../types/bus";
-import { IStaff } from "../../../../types/staff";
+import type { ITrip } from "../../../../types/trip";
+import type { IRoute } from "../../../../types/route";
+import type { IBus } from "../../../../types/bus";
+import type { IStaff } from "../../../../types/staff";
 
 type ITripDraft = Omit<ITrip, "tripScheduleId">;
 
@@ -49,7 +48,6 @@ export class TripScheduleService implements ITripScheduleService {
     data: ICreateTripScheduleDTO,
   ): Promise<ITripSchedule> {
     this.validateObjectId(operatorId, "Invalid operator ID");
-
     this.validateScheduleData(data);
 
     const operatorObjectId = new Types.ObjectId(operatorId);
@@ -77,24 +75,12 @@ export class TripScheduleService implements ITripScheduleService {
     this.validateStaff(conductor, "conductor", operatorId);
 
     if (String(driver._id) === String(conductor._id)) {
-      throw new Error("Driver and conductor must be different staff members");
-    }
-
-    const tripDates = this.getOperatingDates(
-      data.startDate,
-      data.endDate,
-      data.operatingDays,
-    );
-
-    if (tripDates.length === 0) {
-      throw new Error("No operating dates found in the selected date range");
-    }
-
-    if (tripDates.length > 180) {
       throw new Error(
-        "A maximum of 180 trips can be generated in one schedule",
+        "Driver and conductor must be different staff members",
       );
     }
+
+    const tripDates = [...data.tripDates].sort();
 
     const tripDrafts = this.buildTrips(
       operatorId,
@@ -115,9 +101,7 @@ export class TripScheduleService implements ITripScheduleService {
       driverId: new Types.ObjectId(data.driverId),
       conductorId: new Types.ObjectId(data.conductorId),
       departureTime: data.departureTime,
-      startDate: data.startDate,
-      endDate: data.endDate,
-      operatingDays: data.operatingDays,
+      tripDates,
       ticketPrice: data.ticketPrice,
       isActive: true,
       isDeleted: false,
@@ -145,7 +129,7 @@ export class TripScheduleService implements ITripScheduleService {
   async getSchedules(operatorId: string): Promise<ITripSchedule[]> {
     this.validateObjectId(operatorId, "Invalid operator ID");
 
-    return await this._tripScheduleRepository.getSchedulesByOperator(
+    return this._tripScheduleRepository.getSchedulesByOperator(
       new Types.ObjectId(operatorId),
     );
   }
@@ -198,10 +182,9 @@ export class TripScheduleService implements ITripScheduleService {
       driverId: data.driverId ?? String(existingSchedule.driverId),
       conductorId:
         data.conductorId ?? String(existingSchedule.conductorId),
-      departureTime: data.departureTime ?? existingSchedule.departureTime,
-      startDate: data.startDate ?? existingSchedule.startDate,
-      endDate: data.endDate ?? existingSchedule.endDate,
-      operatingDays: data.operatingDays ?? existingSchedule.operatingDays,
+      departureTime:
+        data.departureTime ?? existingSchedule.departureTime,
+      tripDates: existingSchedule.tripDates,
       ticketPrice: data.ticketPrice ?? existingSchedule.ticketPrice,
     };
 
@@ -223,9 +206,7 @@ export class TripScheduleService implements ITripScheduleService {
           driverId: new Types.ObjectId(updatedData.driverId),
           conductorId: new Types.ObjectId(updatedData.conductorId),
           departureTime: updatedData.departureTime,
-          startDate: updatedData.startDate,
-          endDate: updatedData.endDate,
-          operatingDays: updatedData.operatingDays,
+          tripDates: updatedData.tripDates,
           ticketPrice: updatedData.ticketPrice,
         },
       );
@@ -327,15 +308,21 @@ export class TripScheduleService implements ITripScheduleService {
     }
 
     if (String(staff.operatorId) !== operatorId) {
-      throw new Error(`${expectedRole} does not belong to this operator`);
+      throw new Error(
+        `${expectedRole} does not belong to this operator`,
+      );
     }
 
     if (staff.role !== expectedRole) {
-      throw new Error(`Selected staff member is not a ${expectedRole}`);
+      throw new Error(
+        `Selected staff member is not a ${expectedRole}`,
+      );
     }
 
     if (staff.isBlocked) {
-      throw new Error(`${expectedRole} is blocked and cannot be assigned`);
+      throw new Error(
+        `${expectedRole} is blocked and cannot be assigned`,
+      );
     }
 
     if (!staff._id) {
@@ -349,40 +336,27 @@ export class TripScheduleService implements ITripScheduleService {
     this.validateObjectId(data.driverId, "Invalid driver ID");
     this.validateObjectId(data.conductorId, "Invalid conductor ID");
 
-    if (!/^\d{2}:\d{2}$/.test(data.departureTime)) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(data.departureTime)) {
       throw new Error("Departure time must be in HH:mm format");
     }
 
-    const [hours, minutes] = data.departureTime.split(":").map(Number);
-
-    if (hours > 23 || minutes > 59) {
-      throw new Error("Invalid departure time");
-    }
-
-    this.validateDate(data.startDate);
-    this.validateDate(data.endDate);
-
-    if (data.startDate > data.endDate) {
-      throw new Error("Start date cannot be after end date");
-    }
-
     if (
-      !Array.isArray(data.operatingDays) ||
-      data.operatingDays.length === 0
+      !Array.isArray(data.tripDates) ||
+      data.tripDates.length === 0
     ) {
-      throw new Error("Select at least one operating day");
+      throw new Error("Select at least one trip date");
     }
 
-    const validDays = [0, 1, 2, 3, 4, 5, 6];
-
-    for (const day of data.operatingDays) {
-      if (!validDays.includes(day)) {
-        throw new Error("Invalid operating day");
-      }
+    if (data.tripDates.length > 180) {
+      throw new Error("A maximum of 180 trip dates are allowed");
     }
 
-    if (new Set(data.operatingDays).size !== data.operatingDays.length) {
-      throw new Error("Duplicate operating days are not allowed");
+    if (new Set(data.tripDates).size !== data.tripDates.length) {
+      throw new Error("Duplicate trip dates are not allowed");
+    }
+
+    for (const date of data.tripDates) {
+      this.validateDate(date);
     }
 
     if (
@@ -391,7 +365,9 @@ export class TripScheduleService implements ITripScheduleService {
       data.ticketPrice <= 0 ||
       data.ticketPrice > 100000
     ) {
-      throw new Error("Ticket price must be greater than zero and cannot exceed ₹1,00,000");
+      throw new Error(
+        "Ticket price must be greater than zero and cannot exceed ₹1,00,000",
+      );
     }
   }
 
@@ -411,29 +387,6 @@ export class TripScheduleService implements ITripScheduleService {
     ) {
       throw new Error("Invalid calendar date");
     }
-  }
-
-  private getOperatingDates(
-    startDate: string,
-    endDate: string,
-    operatingDays: OperatingDay[],
-  ): string[] {
-    const dates: string[] = [];
-
-    const current = new Date(`${startDate}T00:00:00.000Z`);
-    const end = new Date(`${endDate}T00:00:00.000Z`);
-
-    while (current <= end) {
-      const day = current.getUTCDay();
-
-      if (operatingDays.includes(day as OperatingDay)) {
-        dates.push(current.toISOString().slice(0, 10));
-      }
-
-      current.setUTCDate(current.getUTCDate() + 1);
-    }
-
-    return dates;
   }
 
   private buildTrips(
@@ -464,8 +417,12 @@ export class TripScheduleService implements ITripScheduleService {
         slug: bus.seatLayoutSnapshot.slug,
         busType: bus.seatLayoutSnapshot.busType,
         totalCapacity: bus.seatLayoutSnapshot.totalCapacity,
-        decks: bus.seatLayoutSnapshot.decks.map((deck) => ({ ...deck })),
-        seats: bus.seatLayoutSnapshot.seats.map((seat) => ({ ...seat })),
+        decks: bus.seatLayoutSnapshot.decks.map((deck) => ({
+          ...deck,
+        })),
+        seats: bus.seatLayoutSnapshot.seats.map((seat) => ({
+          ...seat,
+        })),
         elements: bus.seatLayoutSnapshot.elements.map((element) => ({
           ...element,
         })),
@@ -592,7 +549,10 @@ export class TripScheduleService implements ITripScheduleService {
 
     const [route, bus, driver, conductor] = await Promise.all([
       routeChanged
-        ? this._routeRepository.findRouteById(data.routeId, operatorId)
+        ? this._routeRepository.findRouteById(
+            data.routeId,
+            operatorId,
+          )
         : Promise.resolve(null),
 
       busChanged
@@ -631,7 +591,9 @@ export class TripScheduleService implements ITripScheduleService {
     }
 
     if (data.driverId === data.conductorId) {
-      throw new Error("Driver and conductor must be different staff members");
+      throw new Error(
+        "Driver and conductor must be different staff members",
+      );
     }
   }
 }

@@ -1,12 +1,13 @@
+
 import { useState } from "react";
-import { Bell, Menu, X, UserCircle } from "lucide-react";
+import { Bell, Menu, X, UserCircle, Ticket } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import logo from "../../../../public/logo.png";
 import { logout } from "@/redux/slice/authSlice";
 import { userLogout } from "@/features/auth/services/authService";
 import type { RootState } from "@/redux/store/store";
-import toast from 'react-hot-toast'
+import toast from "react-hot-toast";
 
 interface NavLinkItem {
   label: string;
@@ -26,21 +27,18 @@ const PassengerNavbar = () => {
 
   const handleLogout = async () => {
     try {
-      
-      await userLogout()
-      
-      toast.success('Logged out successfully') 
-      dispatch(logout())
+      await userLogout();
+      toast.success("Logged out successfully");
+      dispatch(logout());
     } catch (error) {
       console.log("User Logout failed:", error);
-
     }
   };
 
   return (
     <header className="w-full border-b border-gray-100 bg-white">
       <div className="mx-auto grid h-20 max-w-7xl grid-cols-3 items-center px-6 md:flex md:justify-between">
-         <button
+        <button
           type="button"
           onClick={() => setIsMenuOpen(true)}
           className="justify-self-start md:hidden"
@@ -48,7 +46,7 @@ const PassengerNavbar = () => {
           <Menu className="h-7 w-7" />
         </button>
 
-         <Link
+        <Link
           to="/"
           className="flex items-center justify-self-center md:justify-self-auto"
         >
@@ -59,7 +57,6 @@ const PassengerNavbar = () => {
           />
         </Link>
 
-        {/* Desktop Navigation */}
         <nav className="hidden items-center gap-10 md:flex">
           {navLinks.map((link) => (
             <Link
@@ -72,7 +69,6 @@ const PassengerNavbar = () => {
           ))}
         </nav>
 
-        {/* Desktop Right Buttons */}
         <div className="hidden items-center gap-5 md:flex">
           <button type="button">
             <Bell className="h-6 w-6" />
@@ -81,6 +77,14 @@ const PassengerNavbar = () => {
           {user ? (
             <div className="flex items-center gap-4">
               <Link
+                to="/bookings"
+                className="flex items-center gap-2 font-semibold text-gray-800 transition hover:text-emerald-700"
+              >
+                <Ticket className="h-5 w-5" />
+                My Bookings
+              </Link>
+
+              <Link
                 to="/profile"
                 title="My Profile"
                 className="flex items-center gap-2 font-semibold text-gray-800 transition hover:text-emerald-700"
@@ -88,6 +92,7 @@ const PassengerNavbar = () => {
                 <UserCircle className="h-7 w-7" />
                 <span>Hi, {user.name}</span>
               </Link>
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -114,14 +119,8 @@ const PassengerNavbar = () => {
             </>
           )}
         </div>
-
-        {/* Mobile Bell */}
-        <button className="justify-self-end md:hidden">
-          <Bell className="h-6 w-6" />
-        </button>
       </div>
 
-      {/* Overlay */}
       {isMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/40 md:hidden"
@@ -129,14 +128,13 @@ const PassengerNavbar = () => {
         />
       )}
 
-      {/* Mobile Drawer */}
       <aside
         className={`fixed top-0 left-0 z-50 h-full w-72 bg-white shadow-xl transition-transform duration-300 md:hidden ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between border-b p-5">
-          <img src={logo} className="h-16" />
+          <img src={logo} className="h-16" alt="LuxeBus Logo" />
 
           <button onClick={() => setIsMenuOpen(false)}>
             <X />
@@ -154,9 +152,20 @@ const PassengerNavbar = () => {
               {link.label}
             </Link>
           ))}
+
+          {user && (
+            <Link
+              to="/bookings"
+              onClick={() => setIsMenuOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-4 py-3 font-medium text-gray-800 hover:bg-gray-100"
+            >
+              <Ticket className="h-5 w-5" />
+              My Bookings
+            </Link>
+          )}
         </nav>
 
-        <div className="border-t p-5 space-y-3">
+        <div className="space-y-3 border-t p-5">
           {user ? (
             <>
               <Link
@@ -167,6 +176,7 @@ const PassengerNavbar = () => {
                 <UserCircle className="h-6 w-6" />
                 Hi, {user.name}
               </Link>
+
               <button
                 type="button"
                 onClick={() => {

@@ -17,7 +17,7 @@ staffApi.interceptors.request.use((config) => {
 
   const token = state.staffAuth.accessToken;
 
-  if (!token) {
+  if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
 

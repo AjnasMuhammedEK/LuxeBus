@@ -13,7 +13,8 @@ import type { ITripRepository } from "../../../../repositories/trip/interfaces/I
 import type { ISeatLockService } from "../../seatLock/interfaces/ISeatLockService";
 
 import type { INotificationService } from "../../../notification/interfaces/INotificationService";
-
+import type { IEmailService } from "../../../email/interface/IEmailService";
+import type { IUserRepository } from "../../../../repositories/userRepository/interface/IUserRepository";
 import type {
   IPaymentService,
   IPaymentServiceResult,
@@ -37,6 +38,12 @@ export class PaymentService implements IPaymentService {
 
     @inject(TYPES.NotificationService)
     private _notificationService: INotificationService,
+
+    @inject(TYPES.EmailService)
+    private _emailService: IEmailService,
+
+    @inject(TYPES.UserRepository)
+    private _userRepository: IUserRepository,
   ) {
     const keyId = process.env.RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -80,7 +87,10 @@ export class PaymentService implements IPaymentService {
         statusCode: 403,
       };
     }
-    if (booking.bookingStatus !== "PENDING_PAYMENT" ||booking.paymentStatus !== "PENDING") {
+    if (
+      booking.bookingStatus !== "PENDING_PAYMENT" ||
+      booking.paymentStatus !== "PENDING"
+    ) {
       return {
         success: false,
         message: "This booking is not awaiting payment",
@@ -177,265 +187,284 @@ export class PaymentService implements IPaymentService {
     };
   }
 
-  async verifyPayment(
-    bookingId: string,
-    passengerId: string,
-    orderId: string,
-    paymentId: string,
-    signature: string,
-  ): Promise<IPaymentServiceResult<IBooking>> {
-    if (
-      !Types.ObjectId.isValid(bookingId) ||
-      !orderId ||
-      !paymentId ||
-      !signature
-    ) {
-      return {
-        success: false,
-        message: "Invalid payment verification details",
-        statusCode: 400,
-      };
-    }
 
-    const booking = await this._bookingRepository.findBookingById(bookingId);
+async verifyPayment(
+  bookingId: string,
+  passengerId: string,
+  orderId: string,
+  paymentId: string,
+  signature: string,
+): Promise<IPaymentServiceResult<IBooking>> {
+  if (
+    !Types.ObjectId.isValid(bookingId) ||
+    !orderId ||
+    !paymentId ||
+    !signature
+  ) {
+    return {
+      success: false,
+      message: "Invalid payment verification details",
+      statusCode: 400,
+    };
+  }
 
-    if (!booking) {
-      return {
-        success: false,
-        message: "Booking not found",
-        statusCode: 404,
-      };
-    }
+  const booking = await this._bookingRepository.findBookingById(bookingId);
 
-    if (booking.passengerId.toString() !== passengerId) {
-      return {
-        success: false,
-        message: "You are not authorized to verify this booking",
-        statusCode: 403,
-      };
-    }
+  if (!booking) {
+    return {
+      success: false,
+      message: "Booking not found",
+      statusCode: 404,
+    };
+  }
 
-    if (
-      booking.bookingStatus === "CONFIRMED" &&
-      booking.paymentStatus === "SUCCESS" &&
-      booking.payment.razorpayOrderId === orderId &&
-      booking.payment.razorpayPaymentId === paymentId
-    ) {
-      const confirmedBooking =
-        await this._bookingRepository.findBookingByPassenger(
-          bookingId,
-          passengerId,
-        );
+  if (booking.passengerId.toString() !== passengerId) {
+    return {
+      success: false,
+      message: "You are not authorized to verify this booking",
+      statusCode: 403,
+    };
+  }
 
-      if (
-        !confirmedBooking ||
-        confirmedBooking.ticketStatus !== "VALID" ||
-        !confirmedBooking.ticketQrToken
-      ) {
-        return {
-          success: false,
-          message:
-            "Payment is confirmed, but ticket details could not be retrieved",
-          statusCode: 409,
-        };
-      }
-
-      return {
-        success: true,
-        message: "Payment already verified",
-        statusCode: 200,
-        data: confirmedBooking,
-      };
-    }
-
-    if (
-      booking.bookingStatus !== "PENDING_PAYMENT" ||
-      booking.paymentStatus !== "PENDING"
-    ) {
-      return {
-        success: false,
-        message: "Booking is not awaiting payment",
-        statusCode: 409,
-      };
-    }
-
-    if (booking.payment.razorpayOrderId !== orderId) {
-      return {
-        success: false,
-        message: "Payment order does not match this booking",
-        statusCode: 400,
-      };
-    }
-
-    if (new Date(booking.expiresAt).getTime() <= Date.now()) {
-      return {
-        success: false,
-        message: "Booking has expired. Payment requires reconciliation",
-        statusCode: 410,
-      };
-    }
-
-    const secret = process.env.RAZORPAY_KEY_SECRET;
-
-    if (!secret) {
-      throw new Error("Razorpay secret is not configured");
-    }
-
-    if (!/^[a-f0-9]{64}$/i.test(signature)) {
-      return {
-        success: false,
-        message: "Invalid payment signature",
-        statusCode: 400,
-      };
-    }
-
-    const expectedSignature = createHmac("sha256", secret)
-      .update(`${orderId}|${paymentId}`)
-      .digest("hex");
-
-    const expectedBuffer = Buffer.from(expectedSignature, "hex");
-    const receivedBuffer = Buffer.from(signature, "hex");
-
-    if (
-      expectedBuffer.length !== receivedBuffer.length ||
-      !timingSafeEqual(expectedBuffer, receivedBuffer)
-    ) {
-      return {
-        success: false,
-        message: "Invalid payment signature",
-        statusCode: 400,
-      };
-    }
-
-    const payment = await this.razorpay.payments.fetch(paymentId);
-
-    const expectedAmount = Math.round(booking.totalAmount * 100);
-
-    if (
-      String(payment.order_id) !== orderId ||
-      payment.amount !== expectedAmount ||
-      payment.currency !== booking.currency
-    ) {
-      return {
-        success: false,
-        message: "Payment details do not match the booking",
-        statusCode: 400,
-      };
-    }
-
-    if (payment.status === "failed") {
-      const failedBooking = await this._bookingRepository.markPaymentFailed(
+  if (
+    booking.bookingStatus === "CONFIRMED" &&
+    booking.paymentStatus === "SUCCESS" &&
+    booking.payment.razorpayOrderId === orderId &&
+    booking.payment.razorpayPaymentId === paymentId
+  ) {
+    const confirmedBooking =
+      await this._bookingRepository.findBookingByPassenger(
         bookingId,
-        orderId,
+        passengerId,
       );
 
-      if (failedBooking) {
-        await this._seatLockService.releaseSeats(
-          booking.tripId.toString(),
-          passengerId,
-          booking.seats.map((seat) => seat.seatId),
-        );
-      }
-
-      return {
-        success: false,
-        message: "Payment failed",
-        statusCode: 400,
-      };
-    }
-
-    if (payment.status !== "captured") {
-      return {
-        success: false,
-        message: "Payment has not been captured yet",
-        statusCode: 409,
-      };
-    }
-
-    if (!booking._id) {
-      throw new Error("Booking ID is missing");
-    }
-
-    const tripId = booking.tripId.toString();
-    const seatIds = booking.seats.map((seat) => seat.seatId);
-    const bookingObjectId = new Types.ObjectId(booking._id);
-
-    const locksValid = await this._seatLockService.verifySeatLocks(
-      tripId,
-      passengerId,
-      seatIds,
-    );
-
-    if (!locksValid) {
-      return {
-        success: false,
-        message:
-          "Payment was received, but seat locks have expired. Booking reconciliation is required.",
-        statusCode: 409,
-      };
-    }
-
-    const updatedTrip = await this._tripRepository.updateSeatsAfterPayment(
-      tripId,
-      seatIds,
-      bookingObjectId,
-    );
-
-    if (!updatedTrip) {
-      return {
-        success: false,
-        message:
-          "Payment was received, but seats could not be confirmed. Payment reconciliation is required.",
-        statusCode: 409,
-      };
-    }
-
-    const confirmedBooking = await this._bookingRepository.confirmBooking(
-      bookingId,
-      orderId,
-      paymentId,
-    );
-
-    if (!confirmedBooking) {
-      return {
-        success: false,
-        message:
-          "Payment was received and seats are reserved, but booking confirmation is pending. Please retry or contact support.",
-        statusCode: 409,
-      };
-    }
-
     if (
+      !confirmedBooking ||
       confirmedBooking.ticketStatus !== "VALID" ||
       !confirmedBooking.ticketQrToken
     ) {
       return {
         success: false,
         message:
-          "Payment was confirmed, but QR ticket generation failed. Please contact support.",
-        statusCode: 500,
+          "Payment is confirmed, but ticket details could not be retrieved",
+        statusCode: 409,
       };
     }
- 
-    try {
-      await this._notificationService.createNewBookingNotification(
-        confirmedBooking.operatorId.toString(),
-        bookingId,
-        confirmedBooking.bookingReference,
-      );
-    } catch (error) {
-      console.error("Failed to create operator booking notification:", error);
-    }
-
-    await this._seatLockService.releaseSeats(tripId, passengerId, seatIds);
 
     return {
       success: true,
-      message: "Payment verified and booking confirmed successfully",
+      message: "Payment already verified",
       statusCode: 200,
       data: confirmedBooking,
     };
   }
+
+  if (
+    booking.bookingStatus !== "PENDING_PAYMENT" ||
+    booking.paymentStatus !== "PENDING"
+  ) {
+    return {
+      success: false,
+      message: "Booking is not awaiting payment",
+      statusCode: 409,
+    };
+  }
+
+  if (booking.payment.razorpayOrderId !== orderId) {
+    return {
+      success: false,
+      message: "Payment order does not match this booking",
+      statusCode: 400,
+    };
+  }
+
+  if (new Date(booking.expiresAt).getTime() <= Date.now()) {
+    return {
+      success: false,
+      message: "Booking has expired. Payment requires reconciliation",
+      statusCode: 410,
+    };
+  }
+
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+
+  if (!secret) {
+    throw new Error("Razorpay secret is not configured");
+  }
+
+  if (!/^[a-f0-9]{64}$/i.test(signature)) {
+    return {
+      success: false,
+      message: "Invalid payment signature",
+      statusCode: 400,
+    };
+  }
+
+  const expectedSignature = createHmac("sha256", secret)
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+
+  const expectedBuffer = Buffer.from(expectedSignature, "hex");
+  const receivedBuffer = Buffer.from(signature, "hex");
+
+  if (
+    expectedBuffer.length !== receivedBuffer.length ||
+    !timingSafeEqual(expectedBuffer, receivedBuffer)
+  ) {
+    return {
+      success: false,
+      message: "Invalid payment signature",
+      statusCode: 400,
+    };
+  }
+
+  const payment = await this.razorpay.payments.fetch(paymentId);
+
+  const expectedAmount = Math.round(booking.totalAmount * 100);
+
+  if (
+    String(payment.order_id) !== orderId ||
+    payment.amount !== expectedAmount ||
+    payment.currency !== booking.currency
+  ) {
+    return {
+      success: false,
+      message: "Payment details do not match the booking",
+      statusCode: 400,
+    };
+  }
+
+  if (payment.status === "failed") {
+    const failedBooking = await this._bookingRepository.markPaymentFailed(
+      bookingId,
+      orderId,
+    );
+
+    if (failedBooking) {
+      await this._seatLockService.releaseSeats(
+        booking.tripId.toString(),
+        passengerId,
+        booking.seats.map((seat) => seat.seatId),
+      );
+    }
+
+    return {
+      success: false,
+      message: "Payment failed",
+      statusCode: 400,
+    };
+  }
+
+  if (payment.status !== "captured") {
+    return {
+      success: false,
+      message: "Payment has not been captured yet",
+      statusCode: 409,
+    };
+  }
+
+  if (!booking._id) {
+    throw new Error("Booking ID is missing");
+  }
+
+  const tripId = booking.tripId.toString();
+  const seatIds = booking.seats.map((seat) => seat.seatId);
+  const bookingObjectId = new Types.ObjectId(booking._id);
+
+  const locksValid = await this._seatLockService.verifySeatLocks(
+    tripId,
+    passengerId,
+    seatIds,
+  );
+
+  if (!locksValid) {
+    return {
+      success: false,
+      message:
+        "Payment was received, but seat locks have expired. Booking reconciliation is required.",
+      statusCode: 409,
+    };
+  }
+
+  const updatedTrip = await this._tripRepository.updateSeatsAfterPayment(
+    tripId,
+    seatIds,
+    bookingObjectId,
+  );
+
+  if (!updatedTrip) {
+    return {
+      success: false,
+      message:
+        "Payment was received, but seats could not be confirmed. Payment reconciliation is required.",
+      statusCode: 409,
+    };
+  }
+
+  const confirmedBooking = await this._bookingRepository.confirmBooking(
+    bookingId,
+    orderId,
+    paymentId,
+  );
+
+  if (!confirmedBooking) {
+    return {
+      success: false,
+      message:
+        "Payment was received and seats are reserved, but booking confirmation is pending. Please retry or contact support.",
+      statusCode: 409,
+    };
+  }
+
+  if (
+    confirmedBooking.ticketStatus !== "VALID" ||
+    !confirmedBooking.ticketQrToken
+  ) {
+    return {
+      success: false,
+      message:
+        "Payment was confirmed, but QR ticket generation failed. Please contact support.",
+      statusCode: 500,
+    };
+  }
+
+  try {
+    const passenger = await this._userRepository.findUserById(
+      confirmedBooking.passengerId.toString(),
+    );
+
+    if (!passenger) {
+      throw new Error("Passenger not found");
+    }
+
+    await this._emailService.sendBookingConfirmationEmail(
+      passenger.email,
+      passenger.name,
+      confirmedBooking,
+    );
+  } catch (error) {
+    console.error("Failed to send booking confirmation email:", error);
+  }
+
+  try {
+    await this._notificationService.createNewBookingNotification(
+      confirmedBooking.operatorId.toString(),
+      bookingId,
+      confirmedBooking.bookingReference,
+    );
+  } catch (error) {
+    console.error("Failed to create operator booking notification:", error);
+  }
+
+  await this._seatLockService.releaseSeats(tripId, passengerId, seatIds);
+
+  return {
+    success: true,
+    message: "Payment verified and booking confirmed successfully",
+    statusCode: 200,
+    data: confirmedBooking,
+  };
+}
 
   async refundPayment(
     bookingId: string,

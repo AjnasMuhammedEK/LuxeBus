@@ -17,14 +17,24 @@ import {
   markAllOperatorNotificationsAsRead,
 } from "@/features/operator/service/operatorService";
 
-import { connectSocket, socket } from "@/socket/socket";
+import {
+  connectSocket,
+  disconnectSocket,
+  socket,
+} from "@/socket/socket";
 
 interface OperatorNavbarProps {
   onMenuClick?: () => void;
 }
 
 const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
-  const user = useSelector((state: RootState) => state.auth.user);
+  const operator = useSelector(
+    (state: RootState) => state.operatorAuth.operator,
+  );
+
+  const accessToken = useSelector(
+    (state: RootState) => state.operatorAuth.accessToken,
+  );
 
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -39,10 +49,47 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const notificationIdsRef = useRef<Set<string>>(new Set());
 
   const unreadCount = notifications.filter(
     (notification) => !notification.isRead,
   ).length;
+
+  const mergeNotifications = useCallback(
+    (incoming: IOperatorNotification[]) => {
+      setNotifications((previous) => {
+        const notificationMap = new Map<
+          string,
+          IOperatorNotification
+        >();
+
+        incoming.forEach((notification) => {
+          notificationMap.set(notification._id, notification);
+        });
+
+        previous.forEach((notification) => {
+          if (!notificationMap.has(notification._id)) {
+            notificationMap.set(notification._id, notification);
+          }
+        });
+
+        const merged = Array.from(notificationMap.values());
+
+        merged.sort(
+          (a, b) =>
+            new Date(b.createdAt).getTime() -
+            new Date(a.createdAt).getTime(),
+        );
+
+        notificationIdsRef.current = new Set(
+          merged.map((notification) => notification._id),
+        );
+
+        return merged;
+      });
+    },
+    [],
+  );
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -50,35 +97,44 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
 
       const result = await getOperatorNotifications();
 
-      setNotifications(result);
+      mergeNotifications(result);
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
       toast.error("Failed to load notifications");
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [mergeNotifications]);
 
-  // Initial notification fetch
+  // Operator socket connection and real-time notifications
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void fetchNotifications();
-    }, 0);
+    if (!accessToken) {
+      disconnectSocket();
+      setNotifications([]);
+      notificationIdsRef.current.clear();
+      return;
+    }
 
-    return () => window.clearTimeout(timeoutId);
-  }, [fetchNotifications]);
-
-  // Real-time notification listener
-  useEffect(() => {
     const handleNewNotification = (
       notification: IOperatorNotification,
     ) => {
-      setNotifications((previous) => {
-        const alreadyExists = previous.some(
-          (item) => item._id === notification._id,
-        );
+      if (!notification?._id) {
+        console.error("Invalid notification received:", notification);
+        return;
+      }
 
-        if (alreadyExists) {
+      if (notificationIdsRef.current.has(notification._id)) {
+        return;
+      }
+
+      notificationIdsRef.current.add(notification._id);
+
+      setNotifications((previous) => {
+        if (
+          previous.some(
+            (item) => item._id === notification._id,
+          )
+        ) {
           return previous;
         }
 
@@ -88,14 +144,47 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
       toast.success("New booking notification received");
     };
 
-    socket.on("notification:new", handleNewNotification);
+    const handleConnect = () => {
+      console.log("Operator socket connected:", socket.id);
+    };
 
-    connectSocket();
+    const handleConnectError = (error: Error) => {
+      console.error(
+        "Operator socket connection error:",
+        error.message,
+      );
+    };
+
+    const handleDisconnect = (reason: string) => {
+      console.log("Operator socket disconnected:", reason);
+    };
+
+    socket.on("notification:new", handleNewNotification);
+    socket.on("connect", handleConnect);
+    socket.on("connect_error", handleConnectError);
+    socket.on("disconnect", handleDisconnect);
+
+    console.log("Connecting operator socket...");
+    console.log("Operator token available:", !!accessToken);
+
+    connectSocket(accessToken);
 
     return () => {
       socket.off("notification:new", handleNewNotification);
+      socket.off("connect", handleConnect);
+      socket.off("connect_error", handleConnectError);
+      socket.off("disconnect", handleDisconnect);
     };
-  }, []);
+  }, [accessToken]);
+
+  // Fetch existing notifications
+  useEffect(() => {
+    if (!accessToken) {
+      return;
+    }
+
+    void fetchNotifications();
+  }, [accessToken, fetchNotifications]);
 
   // Close dropdown when clicking outside or pressing Escape
   useEffect(() => {
@@ -123,6 +212,7 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
     };
   }, []);
 
+  // Mark individual notification as read
   const handleNotificationClick = async (
     notification: IOperatorNotification,
   ) => {
@@ -148,6 +238,7 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
     }
   };
 
+  // Mark all notifications as read
   const handleMarkAllAsRead = async () => {
     if (unreadCount === 0) return;
 
@@ -172,16 +263,21 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
     }
   };
 
+  // Operator logout
   const handleLogout = async () => {
     try {
       await operatorLogout();
 
-      toast.success("Logged out successfully");
+      disconnectSocket();
+
       dispatch(logoutOperator());
+
+      toast.success("Logged out successfully");
+
       navigate("/operator/login");
     } catch (error) {
       toast.error("Operator Logout failed");
-      console.log("Operator Logout failed:", error);
+      console.error("Operator Logout failed:", error);
     }
   };
 
@@ -218,12 +314,12 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
       </div>
 
       <div className="flex items-center gap-3 sm:gap-5">
-        {/* Notification Dropdown */}
         <div className="relative" ref={dropdownRef}>
           <button
             type="button"
             onClick={() => {
               const nextState = !isOpen;
+
               setIsOpen(nextState);
 
               if (nextState) {
@@ -245,7 +341,6 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
 
           {isOpen && (
             <div className="absolute right-0 top-12 z-50 w-[min(360px,calc(100vw-24px))] overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl sm:top-14">
-              {/* Header */}
               <div className="flex items-center justify-between border-b border-gray-100 px-4 py-4">
                 <div>
                   <h3 className="font-semibold text-gray-900">
@@ -270,6 +365,7 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
                       ) : (
                         <CheckCheck className="h-4 w-4" />
                       )}
+
                       <span className="hidden sm:inline">
                         Mark all read
                       </span>
@@ -287,7 +383,6 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
                 </div>
               </div>
 
-              {/* Notification List */}
               <div className="max-h-[400px] overflow-y-auto">
                 {isLoading && notifications.length === 0 ? (
                   <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-500">
@@ -359,7 +454,6 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
                 )}
               </div>
 
-              {/* Footer */}
               {notifications.length > 0 && (
                 <div className="border-t border-gray-100 px-4 py-3 text-center">
                   <button
@@ -376,9 +470,9 @@ const OperatorNavbar = ({ onMenuClick }: OperatorNavbarProps) => {
           )}
         </div>
 
-        {user && (
+        {operator && (
           <span className="hidden font-semibold text-gray-800 sm:inline">
-            Hi, {user.name}
+            Hi, {operator.ownerName}
           </span>
         )}
 

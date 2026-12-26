@@ -50,4 +50,7 @@ export const TYPES = {
   NotificationRepository: Symbol.for("NotificationRepository"),
   NotificationService: Symbol.for("NotificationService"),
   OperatorNotificationController: Symbol.for("OperatorNotificationController"),
+  BroadcastRepository: Symbol.for("BroadcastRepository"),
+BroadcastService: Symbol.for("BroadcastService"),
+BroadcastController: Symbol.for("BroadcastController"),
 };

@@ -695,11 +695,11 @@ const TripManagement = () => {
         </div>
       </div>
 
-      <TripDetailsModal
-        open={!!selectedTrip}
-        trip={selectedTrip}
-        onClose={() => setSelectedTrip(null)}
-      />
+<TripDetailsModal
+  open={!!selectedTrip}
+  trip={selectedTrip}
+  onClose={() => setSelectedTrip(null)}
+/>
 
       <EditTripModal
         open={!!editingTrip}

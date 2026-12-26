@@ -11,14 +11,16 @@ import {
   Download,
   Ticket,
   XCircle,
+  LoaderCircle,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
- 
 
 import {
   getPassengerBookingById,
   getPassengerTripById,
 } from "../services/passengerTripService";
+
+import { generatePassengerTicketPdf } from "@/utils/generatePassengerTicketPdf"; 
 
 import type {
   IPassengerBooking,
@@ -31,8 +33,12 @@ const PassengerTicket = () => {
 
   const [booking, setBooking] = useState<IPassengerBooking | null>(null);
   const [trip, setTrip] = useState<IPassengerTrip | null>(null);
+
   const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState(false);
+
   const [error, setError] = useState("");
+  const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
     const fetchTicket = async () => {
@@ -44,7 +50,10 @@ const PassengerTicket = () => {
 
       try {
         setLoading(true);
-        const bookingResponse = await getPassengerBookingById(bookingId);
+
+        const bookingResponse =
+          await getPassengerBookingById(bookingId);
+
         if (
           bookingResponse.bookingStatus !== "CONFIRMED" ||
           bookingResponse.paymentStatus !== "SUCCESS"
@@ -82,8 +91,27 @@ const PassengerTicket = () => {
     void fetchTicket();
   }, [bookingId]);
 
-  const handleDownload = () => {
-    window.print();
+  const handleDownload = async () => {
+    if (!booking || !trip) {
+      return;
+    }
+
+    try {
+      setDownloading(true);
+      setDownloadError("");
+
+      await generatePassengerTicketPdf(booking, trip);
+    } catch (error: unknown) {
+      console.error("Ticket PDF generation failed:", error);
+
+      setDownloadError(
+        error instanceof Error
+          ? error.message
+          : "Unable to download your ticket. Please try again.",
+      );
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const handleBack = () => {
@@ -95,6 +123,7 @@ const PassengerTicket = () => {
       <main className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-emerald-700 border-t-transparent" />
+
           <p className="mt-4 text-sm font-medium text-gray-600">
             Preparing your ticket...
           </p>
@@ -151,18 +180,40 @@ const PassengerTicket = () => {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-8 sm:px-6">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            <ArrowLeft size={17} />
+            Back to Trips
+          </button>
 
           <button
             type="button"
             onClick={handleDownload}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
+            disabled={downloading}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Download size={17} />
-            Download Ticket
+            {downloading ? (
+              <LoaderCircle size={17} className="animate-spin" />
+            ) : (
+              <Download size={17} />
+            )}
+
+            {downloading ? "Generating PDF..." : "Download Ticket"}
           </button>
         </div>
+
+        {downloadError && (
+          <div
+            role="alert"
+            className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+          >
+            {downloadError}
+          </div>
+        )}
 
         <div
           id="passenger-ticket"
@@ -173,6 +224,7 @@ const PassengerTicket = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <BusFront size={25} className="text-[#C9A227]" />
+
                   <span className="text-2xl font-extrabold tracking-wide">
                     LuxeBus
                   </span>
@@ -223,7 +275,9 @@ const PassengerTicket = () => {
               <div className="hidden text-[#C9A227] sm:block">
                 <div className="flex items-center gap-2">
                   <div className="h-px w-8 bg-gray-300" />
+
                   <BusFront size={22} />
+
                   <div className="h-px w-8 bg-gray-300" />
                 </div>
               </div>
@@ -251,6 +305,7 @@ const PassengerTicket = () => {
                   <p className="text-xs text-gray-400">
                     Departure date
                   </p>
+
                   <p className="mt-1 text-sm font-bold text-gray-900">
                     {departureDate}
                   </p>
@@ -266,6 +321,7 @@ const PassengerTicket = () => {
                   <p className="text-xs text-gray-400">
                     Departure time
                   </p>
+
                   <p className="mt-1 text-sm font-bold text-gray-900">
                     {trip.departureTime}
                   </p>
@@ -279,9 +335,11 @@ const PassengerTicket = () => {
 
                 <div>
                   <p className="text-xs text-gray-400">Bus</p>
+
                   <p className="mt-1 text-sm font-bold text-gray-900">
                     {busName || "Bus details unavailable"}
                   </p>
+
                   <p className="mt-1 text-xs text-gray-500">
                     {trip.busSnapshot.registrationNumber || "—"}
                   </p>
@@ -297,6 +355,7 @@ const PassengerTicket = () => {
                   <p className="text-xs text-gray-400">
                     Travel operator
                   </p>
+
                   <p className="mt-1 text-sm font-bold text-gray-900">
                     {booking.operatorId.legalEntityName}
                   </p>
@@ -310,6 +369,7 @@ const PassengerTicket = () => {
 
                 <div>
                   <p className="text-xs text-gray-400">Total seats</p>
+
                   <p className="mt-1 text-sm font-bold text-gray-900">
                     {booking.seats.length}
                   </p>
@@ -331,9 +391,11 @@ const PassengerTicket = () => {
                     className="min-w-20 rounded-lg border border-[#C9A227]/50 bg-amber-50 px-4 py-3 text-center"
                   >
                     <p className="text-xs text-gray-500">Seat</p>
+
                     <p className="mt-1 text-lg font-extrabold text-[#0B1F3A]">
                       {seat.seatNumber}
                     </p>
+
                     <p className="mt-1 text-xs text-gray-500">
                       ₹{seat.fare}
                     </p>
@@ -378,51 +440,17 @@ const PassengerTicket = () => {
             <p className="font-semibold text-white">
               Thank you for choosing LuxeBus!
             </p>
+
             <p>
               Please keep this ticket ready when boarding the bus.
             </p>
           </div>
         </div>
 
-        <p className="mt-5 text-center text-xs text-gray-400 print:hidden">
+        <p className="mt-5 text-center text-xs text-gray-400">
           Keep your e-ticket accessible throughout your journey.
         </p>
       </div>
-
-      <style>
-        {`
-          @media print {
-            @page {
-              size: A4;
-              margin: 12mm;
-            }
-
-            body {
-              background: white !important;
-              -webkit-print-color-adjust: exact !important;
-              print-color-adjust: exact !important;
-            }
-
-            body * {
-              visibility: hidden;
-            }
-
-            #passenger-ticket,
-            #passenger-ticket * {
-              visibility: visible;
-            }
-
-            #passenger-ticket {
-              position: absolute;
-              left: 0;
-              top: 0;
-              width: 100%;
-              border: none;
-              box-shadow: none;
-            }
-          }
-        `}
-      </style>
     </main>
   );
 };

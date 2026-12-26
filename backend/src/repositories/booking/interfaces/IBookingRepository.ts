@@ -47,10 +47,11 @@ export interface IBookingRepository {
     passengerId: string,
   ): Promise<IBooking | null>;
 
-  markRefundInitiating(
-    bookingId: string,
-    amount: number,
-  ): Promise<IBooking | null>;
+markRefundInitiating(
+  bookingId: string,
+  amount: number,
+  cancellationReason: string,
+): Promise<IBooking | null>;
 
   markRefundPending(
     bookingId: string,
@@ -123,4 +124,9 @@ export interface IBookingRepository {
   ): Promise<IBooking | null>;
 
   findPendingRefundBookings(limit?: number): Promise<IBooking[]>;
+
+  findPassengerIdsByTrip(
+  tripId: string,
+  operatorId: string,
+): Promise<string[]>;
 }

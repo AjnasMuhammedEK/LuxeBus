@@ -19,6 +19,7 @@ import type {
   IBookingService,
   IBookingServiceResult,
 } from "../interfaces/IBookingService";
+import { IUserRepository } from "../../../../repositories/userRepository/interface/IUserRepository";
 
 const MAX_SELECTABLE_SEATS = 6;
 const MINIMUM_CANCELLATION_HOURS = 24;
@@ -26,6 +27,10 @@ const MINIMUM_CANCELLATION_HOURS = 24;
 @injectable()
 export class BookingService implements IBookingService {
   constructor(
+
+    @inject(TYPES.UserRepository)
+    private _userRepository: IUserRepository, 
+
     @inject(TYPES.BookingRepository)
     private _bookingRepository: IBookingRepository,
 
@@ -39,7 +44,7 @@ export class BookingService implements IBookingService {
     private _paymentService: IPaymentService,
   ) {}
 
-  // Create a new booking
+   
   async createBooking(
     tripId: string,
     passengerId: string,
@@ -137,8 +142,7 @@ export class BookingService implements IBookingService {
       };
     }
 
-    // Validate boarding and dropping points against trip snapshot
-    const route = trip.routeSnapshot;
+     const route = trip.routeSnapshot;
 
     const boardingLocation =
       boardingPointPlaceId === route.origin.placeId
@@ -288,48 +292,52 @@ export class BookingService implements IBookingService {
       0,
     );
 
-    const bookingData: IBooking = {
-      bookingReference: `LB-${randomBytes(6).toString("hex").toUpperCase()}`,
+ 
 
-      passengerId: new Types.ObjectId(passengerId),
-      tripId: new Types.ObjectId(tripId),
-      operatorId: trip.operatorId,
+ const bookingData: IBooking = {
+  bookingReference: `LB-${randomBytes(6).toString("hex").toUpperCase()}`,
 
-      seats: bookingSeats,
+  passengerId: new Types.ObjectId(passengerId),
+  tripId: new Types.ObjectId(tripId),
+  operatorId: trip.operatorId,
 
-      boardingPoint: {
-        name: boardingLocation.name,
-        address: boardingLocation.address,
-        placeId: boardingLocation.placeId,
-      },
+  seats: bookingSeats,
 
-      droppingPoint: {
-        name: droppingLocation.name,
-        address: droppingLocation.address,
-        placeId: droppingLocation.placeId,
-      },
+  boardingPoint: {
+    name: boardingLocation.name,
+    address: boardingLocation.address,
+    placeId: boardingLocation.placeId,
+  },
 
-      totalAmount,
-      currency: "INR",
+  droppingPoint: {
+    name: droppingLocation.name,
+    address: droppingLocation.address,
+    placeId: droppingLocation.placeId,
+  },
 
-      bookingStatus: "PENDING_PAYMENT",
-      paymentStatus: "PENDING",
+  totalAmount,
+  currency: "INR",
 
-      payment: {
-        gateway: "RAZORPAY",
-        razorpayOrderId: null,
-        razorpayPaymentId: null,
-        paidAt: null,
-      },
+  bookingStatus: "PENDING_PAYMENT",
+  paymentStatus: "PENDING",
 
-      ticketStatus: "PENDING",
-      ticketQrToken: null,
-      checkedInBy: null,
-      checkedInAt: null,
+  cancellationReason: null,
 
-      expiresAt,
-      confirmedAt: null,
-    };
+  payment: {
+    gateway: "RAZORPAY",
+    razorpayOrderId: null,
+    razorpayPaymentId: null,
+    paidAt: null,
+  },
+
+  ticketStatus: "PENDING",
+  ticketQrToken: null,
+  checkedInBy: null,
+  checkedInAt: null,
+
+  expiresAt,
+  confirmedAt: null,
+};
 
     const booking =
       await this._bookingRepository.createBooking(bookingData);
@@ -426,244 +434,267 @@ export class BookingService implements IBookingService {
       bookings,
     };
   }
-
-  // Cancel passenger booking
-  async cancelBooking(
-    bookingId: string,
-    passengerId: string,
-  ): Promise<IBookingServiceResult> {
-    if (
-      !Types.ObjectId.isValid(bookingId) ||
-      !Types.ObjectId.isValid(passengerId)
-    ) {
-      return {
-        success: false,
-        message: "Invalid booking ID",
-        statusCode: 400,
-      };
-    }
-
-    const booking =
-      await this._bookingRepository.findBookingForCancellation(
-        bookingId,
-        passengerId,
-      );
-
-    if (!booking) {
-      return {
-        success: false,
-        message: "Booking not found",
-        statusCode: 404,
-      };
-    }
-
-    if (booking.bookingStatus === "CANCELLED") {
-      return {
-        success: false,
-        message: "This booking is already cancelled",
-        statusCode: 400,
-      };
-    }
-
-    if (booking.bookingStatus === "CANCELLATION_PENDING") {
-      return {
-        success: false,
-        message: "Your cancellation request is already being processed",
-        statusCode: 409,
-      };
-    }
-
-    if (
-      booking.bookingStatus !== "CONFIRMED" ||
-      booking.paymentStatus !== "SUCCESS"
-    ) {
-      return {
-        success: false,
-        message: "Only confirmed and paid bookings can be cancelled",
-        statusCode: 400,
-      };
-    }
-
-    if (booking.ticketStatus === "BOARDED") {
-      return {
-        success: false,
-        message: "You cannot cancel a ticket that has already been used",
-        statusCode: 400,
-      };
-    }
-
-    if (booking.ticketStatus !== "VALID") {
-      return {
-        success: false,
-        message: "This ticket cannot be cancelled",
-        statusCode: 400,
-      };
-    }
-
-    const trip = await this._passengerTripRepository.findTripById(
-      booking.tripId.toString(),
-    );
-
-    if (!trip) {
-      return {
-        success: false,
-        message: "Trip not found",
-        statusCode: 404,
-      };
-    }
-
-    if (trip.status !== "SCHEDULED") {
-      return {
-        success: false,
-        message: "This trip cannot be cancelled",
-        statusCode: 400,
-      };
-    }
-
-    const departureTime = new Date(trip.departureAt).getTime();
-
-    if (!Number.isFinite(departureTime)) {
-      return {
-        success: false,
-        message: "Invalid trip departure time",
-        statusCode: 400,
-      };
-    }
-
-    const remainingTime = departureTime - Date.now();
-
-    const minimumTime =
-      MINIMUM_CANCELLATION_HOURS * 60 * 60 * 1000;
-
-    if (remainingTime < minimumTime) {
-      return {
-        success: false,
-        message:
-          "Bookings can only be cancelled at least 24 hours before departure",
-        statusCode: 400,
-      };
-    }
-
-    const refundAmount = Math.round(booking.totalAmount * 100);
-
-    if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
-      return {
-        success: false,
-        message: "Invalid refund amount",
-        statusCode: 400,
-      };
-    }
-
-    const refundStarted =
-      await this._bookingRepository.markRefundInitiating(
-        bookingId,
-        refundAmount,
-      );
-
-    if (!refundStarted) {
-      return {
-        success: false,
-        message: "Unable to start cancellation. Please try again",
-        statusCode: 409,
-      };
-    }
-
-    const refundResult =
-      await this._paymentService.refundPayment(
-        bookingId,
-        refundAmount,
-      );
-
-    if (!refundResult.success) {
-      if (refundResult.outcomeUnknown) {
-        await this._bookingRepository.markRefundUnknown(
-          bookingId,
-          refundResult.message,
-        );
-
-        return {
-          success: false,
-          message:
-            "Your refund request is being checked. Please do not submit another cancellation request",
-          statusCode: 202,
-        };
-      }
-
-      const failedBooking =
-        await this._bookingRepository.markRefundInitiationFailed(
-          bookingId,
-          refundResult.message,
-        );
-
-      return {
-        success: false,
-        message: refundResult.message,
-        statusCode: refundResult.statusCode,
-        ...(failedBooking ? { booking: failedBooking } : {}),
-      };
-    }
-
-    if (!refundResult.data?.refundId) {
-      await this._bookingRepository.markRefundUnknown(
-        bookingId,
-        "Razorpay returned an unexpected refund response",
-      );
-
-      return {
-        success: false,
-        message:
-          "Refund status is being checked. Please do not retry cancellation",
-        statusCode: 202,
-      };
-    }
-
-    const pendingBooking =
-      await this._bookingRepository.markRefundPending(
-        bookingId,
-        refundResult.data.refundId,
-      );
-
-    if (!pendingBooking) {
-      await this._bookingRepository.markRefundUnknown(
-        bookingId,
-        "Refund was accepted but booking update failed",
-        refundResult.data.refundId,
-      );
-
-      return {
-        success: false,
-        message:
-          "Refund request received. We are checking its status",
-        statusCode: 202,
-      };
-    }
-
-    // Release the booked seats immediately after refund acceptance.
-    const releasedTrip =
-      await this._tripRepository.releaseSeatsAfterCancellation(
-        booking.tripId.toString(),
-        booking.seats.map((seat) => seat.seatId),
-        new Types.ObjectId(bookingId),
-      );
-
-    if (!releasedTrip) {
-      console.error(
-        "Failed to release seats after cancellation:",
-        {
-          bookingId,
-          tripId: booking.tripId.toString(),
-          seatIds: booking.seats.map((seat) => seat.seatId),
-        },
-      );
-    }
-
+ 
+  
+async cancelBooking(
+  bookingId: string,
+  passengerId: string,
+  cancellationReason: string,
+): Promise<IBookingServiceResult> {
+  if (
+    !Types.ObjectId.isValid(bookingId) ||
+    !Types.ObjectId.isValid(passengerId)
+  ) {
     return {
-      success: true,
-      message: releasedTrip
-        ? "Cancellation request submitted. Seats are now available and your refund is being processed"
-        : "Cancellation request submitted. Your refund is being processed, but seat release needs attention",
-      statusCode: 202,
-      booking: pendingBooking,
+      success: false,
+      message: "Invalid booking ID",
+      statusCode: 400,
     };
   }
+
+  if (typeof cancellationReason !== "string") {
+    return {
+      success: false,
+      message: "Please provide a cancellation reason",
+      statusCode: 400,
+    };
+  }
+
+  const normalizedCancellationReason = cancellationReason.trim();
+
+  if (
+    normalizedCancellationReason.length < 5 ||
+    normalizedCancellationReason.length > 500
+  ) {
+    return {
+      success: false,
+      message: "Cancellation reason must be between 5 and 500 characters",
+      statusCode: 400,
+    };
+  }
+
+  const booking =
+    await this._bookingRepository.findBookingForCancellation(
+      bookingId,
+      passengerId,
+    );
+
+  if (!booking) {
+    return {
+      success: false,
+      message: "Booking not found",
+      statusCode: 404,
+    };
+  }
+
+  if (booking.bookingStatus === "CANCELLED") {
+    return {
+      success: false,
+      message: "This booking is already cancelled",
+      statusCode: 400,
+    };
+  }
+
+  if (booking.bookingStatus === "CANCELLATION_PENDING") {
+    return {
+      success: false,
+      message: "Your cancellation request is already being processed",
+      statusCode: 409,
+    };
+  }
+
+  if (
+    booking.bookingStatus !== "CONFIRMED" ||
+    booking.paymentStatus !== "SUCCESS"
+  ) {
+    return {
+      success: false,
+      message: "Only confirmed and paid bookings can be cancelled",
+      statusCode: 400,
+    };
+  }
+
+  if (booking.ticketStatus === "BOARDED") {
+    return {
+      success: false,
+      message: "You cannot cancel a ticket that has already been used",
+      statusCode: 400,
+    };
+  }
+
+  if (booking.ticketStatus !== "VALID") {
+    return {
+      success: false,
+      message: "This ticket cannot be cancelled",
+      statusCode: 400,
+    };
+  }
+
+  const trip = await this._passengerTripRepository.findTripById(
+    booking.tripId.toString(),
+  );
+
+  if (!trip) {
+    return {
+      success: false,
+      message: "Trip not found",
+      statusCode: 404,
+    };
+  }
+
+  if (trip.status !== "SCHEDULED") {
+    return {
+      success: false,
+      message: "This trip cannot be cancelled",
+      statusCode: 400,
+    };
+  }
+
+  const departureTime = new Date(trip.departureAt).getTime();
+
+  if (!Number.isFinite(departureTime)) {
+    return {
+      success: false,
+      message: "Invalid trip departure time",
+      statusCode: 400,
+    };
+  }
+
+  const remainingTime = departureTime - Date.now();
+
+  const minimumTime =
+    MINIMUM_CANCELLATION_HOURS * 60 * 60 * 1000;
+
+  if (remainingTime < minimumTime) {
+    return {
+      success: false,
+      message:
+        "Bookings can only be cancelled at least 24 hours before departure",
+      statusCode: 400,
+    };
+  }
+
+  const refundAmount = Math.round(booking.totalAmount * 100);
+
+  if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+    return {
+      success: false,
+      message: "Invalid refund amount",
+      statusCode: 400,
+    };
+  }
+
+  const refundStarted =
+    await this._bookingRepository.markRefundInitiating(
+      bookingId,
+      refundAmount,
+      normalizedCancellationReason,
+    );
+
+  if (!refundStarted) {
+    return {
+      success: false,
+      message: "Unable to start cancellation. Please try again",
+      statusCode: 409,
+    };
+  }
+
+  const refundResult =
+    await this._paymentService.refundPayment(
+      bookingId,
+      refundAmount,
+    );
+
+  if (!refundResult.success) {
+    if (refundResult.outcomeUnknown) {
+      await this._bookingRepository.markRefundUnknown(
+        bookingId,
+        refundResult.message,
+      );
+
+      return {
+        success: false,
+        message:
+          "Your refund request is being checked. Please do not submit another cancellation request",
+        statusCode: 202,
+      };
+    }
+
+    const failedBooking =
+      await this._bookingRepository.markRefundInitiationFailed(
+        bookingId,
+        refundResult.message,
+      );
+
+    return {
+      success: false,
+      message: refundResult.message,
+      statusCode: refundResult.statusCode,
+      ...(failedBooking ? { booking: failedBooking } : {}),
+    };
+  }
+
+  if (!refundResult.data?.refundId) {
+    await this._bookingRepository.markRefundUnknown(
+      bookingId,
+      "Razorpay returned an unexpected refund response",
+    );
+
+    return {
+      success: false,
+      message:
+        "Refund status is being checked. Please do not retry cancellation",
+      statusCode: 202,
+    };
+  }
+
+  const pendingBooking =
+    await this._bookingRepository.markRefundPending(
+      bookingId,
+      refundResult.data.refundId,
+    );
+
+  if (!pendingBooking) {
+    await this._bookingRepository.markRefundUnknown(
+      bookingId,
+      "Refund was accepted but booking update failed",
+      refundResult.data.refundId,
+    );
+
+    return {
+      success: false,
+      message:
+        "Refund request received. We are checking its status",
+      statusCode: 202,
+    };
+  }
+
+  const releasedTrip =
+    await this._tripRepository.releaseSeatsAfterCancellation(
+      booking.tripId.toString(),
+      booking.seats.map((seat) => seat.seatId),
+      new Types.ObjectId(bookingId),
+    );
+
+  if (!releasedTrip) {
+    console.error(
+      "Failed to release seats after cancellation:",
+      {
+        bookingId,
+        tripId: booking.tripId.toString(),
+        seatIds: booking.seats.map((seat) => seat.seatId),
+      },
+    );
+  }
+
+  return {
+    success: true,
+    message: releasedTrip
+      ? "Cancellation request submitted. Seats are now available and your refund is being processed"
+      : "Cancellation request submitted. Your refund is being processed, but seat release needs attention",
+    statusCode: 202,
+    booking: pendingBooking,
+  };
+}
+
 }

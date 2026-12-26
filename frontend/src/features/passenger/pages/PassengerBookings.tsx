@@ -8,6 +8,7 @@ import {
   Clock,
   Ticket,
   RefreshCw,
+  MessageSquareText,
 } from "lucide-react";
 
 import {
@@ -16,6 +17,7 @@ import {
 } from "../services/passengerTripService";
 
 import PassengerBookingDetails from "../components/PassengerBookingDetails";
+import PassengerTripMessagesModal from "../components/PassengerTripMessagesModal";
 
 import type { IPassengerBookingListItem } from "@/types/passengerTrip.types";
 
@@ -25,6 +27,7 @@ const PassengerBookings = () => {
   const [bookings, setBookings] = useState<IPassengerBookingListItem[]>([]);
   const [selectedBooking, setSelectedBooking] =
     useState<IPassengerBookingListItem | null>(null);
+  const [selectedTripId, setSelectedTripId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -34,7 +37,6 @@ const PassengerBookings = () => {
 
       const response = await getPassengerBookings();
 
-      // Display only successfully paid or refunded bookings.
       const filteredBookings = response.filter(
         (booking) =>
           booking.paymentStatus === "SUCCESS" ||
@@ -81,7 +83,6 @@ const PassengerBookings = () => {
           return currentBooking;
         }
 
-        // Do not keep a booking in the modal if it is no longer eligible.
         if (
           updatedBooking.paymentStatus !== "SUCCESS" &&
           updatedBooking.paymentStatus !== "REFUNDED"
@@ -155,6 +156,7 @@ const PassengerBookings = () => {
       <main className="flex min-h-[60vh] items-center justify-center">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-[#0B1F3A] border-t-transparent" />
+
           <p className="mt-4 text-sm text-gray-500">
             Loading your bookings...
           </p>
@@ -263,6 +265,7 @@ const PassengerBookings = () => {
                           <p className="text-lg font-bold text-gray-900">
                             {trip.routeSnapshot.origin.name}
                           </p>
+
                           <p className="mt-1 text-xs text-gray-400">
                             From
                           </p>
@@ -270,10 +273,12 @@ const PassengerBookings = () => {
 
                         <div className="flex min-w-12 flex-1 items-center">
                           <div className="h-px w-full border-t border-dashed border-gray-300" />
+
                           <BusFront
                             size={18}
                             className="mx-2 shrink-0 text-[#C9A227]"
                           />
+
                           <div className="h-px w-full border-t border-dashed border-gray-300" />
                         </div>
 
@@ -281,6 +286,7 @@ const PassengerBookings = () => {
                           <p className="text-lg font-bold text-gray-900">
                             {trip.routeSnapshot.destination.name}
                           </p>
+
                           <p className="mt-1 text-xs text-gray-400">
                             To
                           </p>
@@ -293,6 +299,7 @@ const PassengerBookings = () => {
                             size={16}
                             className="text-gray-400"
                           />
+
                           {formatDate(trip.departureAt)}
                         </div>
 
@@ -301,6 +308,7 @@ const PassengerBookings = () => {
                             size={16}
                             className="text-gray-400"
                           />
+
                           {trip.departureTime}
                         </div>
 
@@ -309,12 +317,13 @@ const PassengerBookings = () => {
                             size={16}
                             className="text-gray-400"
                           />
+
                           {booking.seats.length} seat(s)
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-5 border-t border-gray-100 pt-4 sm:min-w-40 sm:flex-col sm:items-end sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+                    <div className="flex flex-col gap-3 border-t border-gray-100 pt-4 sm:min-w-40 sm:items-end sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
                       <div>
                         <p className="text-xs text-gray-400">
                           Total amount
@@ -329,14 +338,25 @@ const PassengerBookings = () => {
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBooking(booking)}
-                        className="inline-flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-                      >
-                        View Details
-                        <ArrowRight size={16} />
-                      </button>
+                      <div className="flex flex-wrap gap-2 sm:flex-col">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTripId(String(trip._id))}
+                          className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-700 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-50"
+                        >
+                          <MessageSquareText size={16} />
+                          Trip Messages
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setSelectedBooking(booking)}
+                          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0B1F3A] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                        >
+                          View Details
+                          <ArrowRight size={16} />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -351,6 +371,13 @@ const PassengerBookings = () => {
         onClose={() => setSelectedBooking(null)}
         onBookingUpdated={refreshSelectedBooking}
       />
+
+      {selectedTripId && (
+        <PassengerTripMessagesModal
+          tripId={selectedTripId}
+          onClose={() => setSelectedTripId(null)}
+        />
+      )}
     </main>
   );
 };

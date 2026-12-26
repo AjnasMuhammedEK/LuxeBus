@@ -25,4 +25,10 @@ export interface ITripController {
     res: Response,
     next: NextFunction,
   ): Promise<void>;
+
+  getTripBookings(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void>;
 }

@@ -1,6 +1,9 @@
+
 import { passengerApi } from "@/services/passengerApi";
 import { USER_BASE_ROUTE } from "@/constants/apiRoutes";
+
 import type { IUser } from "@/types/user.types";
+import type { IBroadcastMessage } from "@/types/broadcast.types";
 
 export const getMyProfile = async (): Promise<IUser> => {
   const response = await passengerApi.get(
@@ -32,4 +35,17 @@ export const changeMyPassword = async (data: {
   );
 
   return response.data;
+};
+
+
+
+
+export const getPassengerTripBroadcastMessages = async (
+  tripId: string
+): Promise<IBroadcastMessage[]> => {
+  const response = await passengerApi.get(
+    `/${USER_BASE_ROUTE}/broadcast/trips/${tripId}/messages`
+  );
+
+  return response.data.data;
 };

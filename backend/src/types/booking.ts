@@ -76,6 +76,7 @@ export interface IBooking {
   totalAmount: number;
   currency: "INR";
 
+  cancellationReason?: string | null;
   bookingStatus: BookingStatus;
   paymentStatus: PaymentStatus;
 
@@ -99,3 +100,9 @@ export interface IBooking {
 export interface IPassengerTicketData extends IBooking {
   ticketQrToken: string;
 }
+
+export type ConfirmationEmailStatus =
+  | "PENDING"
+  | "SENDING"
+  | "SENT"
+  | "FAILED";

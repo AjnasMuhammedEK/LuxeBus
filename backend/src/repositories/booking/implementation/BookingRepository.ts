@@ -263,8 +263,8 @@ export class BookingRepository
       })
       .populate("tripId")
       .populate("operatorId", "legalEntityName")
+      .populate('seats')
       .sort({ createdAt: -1 })
-      .lean<IBooking[]>()
       .exec();
   }
 
@@ -283,44 +283,57 @@ export class BookingRepository
   }
 
  
-  async markRefundInitiating(bookingId: string,amount: number,): Promise<IBooking | null> {
-    if (!Types.ObjectId.isValid(bookingId) ||!Number.isFinite(amount) ||amount <= 0) {
-      return null;
-    }
+   async markRefundInitiating(
+  bookingId: string,
+  amount: number,
+  cancellationReason: string,
+): Promise<IBooking | null> {
+  if (
+    !Types.ObjectId.isValid(bookingId) ||
+    !Number.isFinite(amount) ||
+    amount <= 0 ||
+    typeof cancellationReason !== "string" ||
+    cancellationReason.trim().length < 5 ||
+    cancellationReason.trim().length > 500
+  ) {
+    return null;
+  }
 
-    return this.model.findOneAndUpdate(
-        {
-          _id: new Types.ObjectId(bookingId),
-          bookingStatus: "CONFIRMED",
-          paymentStatus: "SUCCESS",
-          ticketStatus: "VALID",
-          "payment.razorpayPaymentId": { $type: "string" },
-          $or: [
-            { "refund.status": "NONE" },
-            { "refund.status": "FAILED" },
-            { "refund.status": { $exists: false } },
-          ],
-        },
-        {
-          $set: {
-            refund: {
-              razorpayRefundId: null,
-              status: "INITIATING",
-              amount,
-              initiatedAt: new Date(),
-              processedAt: null,
-              failureReason: null,
-            },
+  return this.model
+    .findOneAndUpdate(
+      {
+        _id: new Types.ObjectId(bookingId),
+        bookingStatus: "CONFIRMED",
+        paymentStatus: "SUCCESS",
+        ticketStatus: "VALID",
+        "payment.razorpayPaymentId": { $type: "string" },
+        $or: [
+          { "refund.status": "NONE" },
+          { "refund.status": "FAILED" },
+          { "refund.status": { $exists: false } },
+        ],
+      },
+      {
+        $set: {
+          cancellationReason: cancellationReason.trim(),
+          refund: {
+            razorpayRefundId: null,
+            status: "INITIATING",
+            amount,
+            initiatedAt: new Date(),
+            processedAt: null,
+            failureReason: null,
           },
         },
-        {
-          new: true,
-          runValidators: true,
-        },
-      )
-      .lean<IBooking>()
-      .exec();
-  }
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    )
+    .lean<IBooking>()
+    .exec();
+}
 
    async markRefundPending(bookingId: string,refundId: string,): Promise<IBooking | null> {
     if (!Types.ObjectId.isValid(bookingId) ||!refundId.trim()) {
@@ -803,4 +816,29 @@ export class BookingRepository
       .lean<IBooking[]>()
       .exec();
   }
+async findPassengerIdsByTrip(
+  tripId: string,
+  operatorId: string,
+): Promise<string[]> {
+  if (
+    !Types.ObjectId.isValid(tripId) ||
+    !Types.ObjectId.isValid(operatorId)
+  ) {
+    return [];
+  }
+
+  const passengerIds = await this.model
+    .distinct("passengerId", {
+      tripId: new Types.ObjectId(tripId),
+      operatorId: new Types.ObjectId(operatorId),
+      bookingStatus: "CONFIRMED",
+      paymentStatus: "SUCCESS",
+      ticketStatus: { $in: ["VALID", "BOARDED"] },
+    })
+    .exec();
+
+  return passengerIds.map((id) => id.toString());
+}
+ 
+
 }

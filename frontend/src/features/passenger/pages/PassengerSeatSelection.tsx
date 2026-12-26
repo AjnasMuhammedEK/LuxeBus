@@ -107,10 +107,7 @@ const PassengerSeatSelection = () => {
     },
     [tripId],
   );
-
-  // Initial trip fetch only. No polling.
-  // Defer the initial request so state updates are not triggered
-  // synchronously during the effect execution.
+ 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void fetchTrip();
@@ -120,8 +117,7 @@ const PassengerSeatSelection = () => {
       window.clearTimeout(timeoutId);
     };
   }, [fetchTrip]);
-
-  // Socket.IO real-time seat updates.
+ 
   useEffect(() => {
     if (!tripId) return;
 

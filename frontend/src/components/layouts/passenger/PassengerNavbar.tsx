@@ -1,6 +1,11 @@
 
 import { useState } from "react";
-import { Bell, Menu, X, UserCircle, Ticket } from "lucide-react";
+import {
+  Menu,
+  X,
+  UserCircle,
+  Ticket,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import logo from "../../../../public/logo.png";
@@ -22,26 +27,31 @@ const navLinks: NavLinkItem[] = [
 
 const PassengerNavbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   const user = useSelector((state: RootState) => state.auth.user);
+
   const dispatch = useDispatch();
 
   const handleLogout = async () => {
     try {
       await userLogout();
+
       toast.success("Logged out successfully");
       dispatch(logout());
+      setIsMenuOpen(false);
     } catch (error) {
       console.log("User Logout failed:", error);
     }
   };
 
   return (
-    <header className="w-full border-b border-gray-100 bg-white">
+    <header className="relative z-30 w-full border-b border-gray-100 bg-white">
       <div className="mx-auto grid h-20 max-w-7xl grid-cols-3 items-center px-6 md:flex md:justify-between">
         <button
           type="button"
           onClick={() => setIsMenuOpen(true)}
           className="justify-self-start md:hidden"
+          aria-label="Open menu"
         >
           <Menu className="h-7 w-7" />
         </button>
@@ -70,10 +80,6 @@ const PassengerNavbar = () => {
         </nav>
 
         <div className="hidden items-center gap-5 md:flex">
-          <button type="button">
-            <Bell className="h-6 w-6" />
-          </button>
-
           {user ? (
             <div className="flex items-center gap-4">
               <Link
@@ -129,14 +135,22 @@ const PassengerNavbar = () => {
       )}
 
       <aside
-        className={`fixed top-0 left-0 z-50 h-full w-72 bg-white shadow-xl transition-transform duration-300 md:hidden ${
+        className={`fixed left-0 top-0 z-50 h-full w-72 bg-white shadow-xl transition-transform duration-300 md:hidden ${
           isMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex items-center justify-between border-b p-5">
-          <img src={logo} className="h-16" alt="LuxeBus Logo" />
+          <img
+            src={logo}
+            className="h-16"
+            alt="LuxeBus Logo"
+          />
 
-          <button onClick={() => setIsMenuOpen(false)}>
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen(false)}
+            aria-label="Close menu"
+          >
             <X />
           </button>
         </div>
@@ -179,10 +193,7 @@ const PassengerNavbar = () => {
 
               <button
                 type="button"
-                onClick={() => {
-                  handleLogout();
-                  setIsMenuOpen(false);
-                }}
+                onClick={handleLogout}
                 className="block w-full rounded-full border border-emerald-700 px-6 py-2 text-center font-semibold text-emerald-700 hover:bg-emerald-50"
               >
                 Logout

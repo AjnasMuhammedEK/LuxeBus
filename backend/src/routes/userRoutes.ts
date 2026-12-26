@@ -10,6 +10,7 @@ import { PassengerTripController } from "../controller/passengerTrip/implementat
 import { SeatLockController } from "../controller/userController/seatLock/implementation/SeatLockController";
 import { BookingController } from "../controller/userController/booking/implementation/BookingController";
 import { PaymentController } from "../controller/userController/payment/implementation/PaymentController";
+import { BroadcastController } from "../controller/operator/broadcast/implementation/BroadcastController";
 
 const router = Router();
 
@@ -24,6 +25,10 @@ const seatLockController = container.get<SeatLockController>(
 
 const bookingController = container.get<BookingController>(
   TYPES.BookingController,
+);
+
+const broadcastController = container.get<BroadcastController>(
+  TYPES.BroadcastController,
 );
 
 const paymentController = container.get<PaymentController>(
@@ -107,6 +112,17 @@ router.patch(
   bookingController.cancelBooking,
 );
  
- 
+ router.get(
+  "/broadcast/my-messages",
+  authMiddleware,
+  broadcastController.getPassengerBroadcastMessages,
+);
+
+
+router.get(
+  "/broadcast/trips/:tripId/messages",
+  authMiddleware,
+  broadcastController.getPassengerTripBroadcastMessages
+);
 
 export default router;

@@ -137,8 +137,10 @@ export class StaffTripService implements IStaffTripService {
       throw new Error("Booking reference is required");
     }
 
-    if (trip.status === "COMPLETED" || trip.status === "CANCELLED") {
-      throw new Error("Passenger verification is not allowed for this trip");
+    if (trip.status !== "STARTED") {
+      throw new Error(
+        "Passenger onboarding is allowed only after the trip starts",
+      );
     }
 
     const booking =
@@ -172,8 +174,10 @@ export class StaffTripService implements IStaffTripService {
 
     this.validateObjectId(bookingId, "Invalid booking ID");
 
-    if (trip.status === "COMPLETED" || trip.status === "CANCELLED") {
-      throw new Error("Boarding is not allowed for this trip");
+    if (trip.status !== "STARTED") {
+      throw new Error(
+        "Passenger onboarding is allowed only after the trip starts",
+      );
     }
 
     const booking =
@@ -293,8 +297,10 @@ export class StaffTripService implements IStaffTripService {
   ): Promise<IBooking> {
     const trip = await this.getTripById(tripId, staffId);
 
-    if (trip.status === "COMPLETED" || trip.status === "CANCELLED") {
-      throw new Error("Passenger verification is not allowed for this trip");
+    if (trip.status !== "STARTED") {
+      throw new Error(
+        "Passenger onboarding is allowed only after the trip starts",
+      );
     }
 
     if (!qrToken?.trim()) {

@@ -110,6 +110,9 @@ import { INotificationService } from "../services/notification/interfaces/INotif
 import { NotificationService } from "../services/notification/implementation/NotificationService";
 import { IOperatorNotificationController } from "../controller/operator/notification/interfaces/IOperatorNotificationController";
 import { OperatorNotificationController } from "../controller/operator/notification/implementation/OperatorNotificationController";
+import { BroadcastRepository } from "../repositories/broadcast/implementation/BroadcastRepository";
+import { BroadcastService } from "../services/operatorService/broadcast/implementation/BroadcastService";
+import { BroadcastController } from "../controller/operator/broadcast/implementation/BroadcastController";
 
 export const container = new Container();
 
@@ -264,3 +267,10 @@ container
   container
   .bind<IOperatorNotificationController>(TYPES.OperatorNotificationController)
   .to(OperatorNotificationController);
+
+  container.bind(TYPES.BroadcastRepository).to(BroadcastRepository);
+container.bind(TYPES.BroadcastService).to(BroadcastService);
+
+container
+  .bind(TYPES.BroadcastController)
+  .to(BroadcastController);

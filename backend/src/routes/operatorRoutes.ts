@@ -13,6 +13,7 @@ import { TripScheduleController } from "../controller/operator/tripSchedule/impl
 import { TripController } from "../controller/operator/trip/implementation/TripController";
 import { OperatorBookingController } from "../controller/operator/booking/implementation/OperatorBookingController";
 import { OperatorNotificationController } from "../controller/operator/notification/implementation/OperatorNotificationController";
+import { BroadcastController } from "../controller/operator/broadcast/implementation/BroadcastController";
 
 const router = Router();
 
@@ -36,6 +37,10 @@ const tripScheduleController = container.get<TripScheduleController>(TYPES.TripS
 
 const operatorBookingController = container.get<OperatorBookingController>(
   TYPES.OperatorBookingController,
+);
+
+const broadcastController = container.get<BroadcastController>(
+  TYPES.BroadcastController,
 );
 
 const tripController = container.get<TripController>(
@@ -228,7 +233,12 @@ router.get(
   authMiddleware,
   operatorBookingController.getBookingDetails,
 );
-
+router.get(
+  "/getTrip/:tripId/passengers",
+  authMiddleware,
+  (req, res, next) =>
+    tripController.getTripBookings(req, res, next),
+);
 
 router.get(
   "/notifications",
@@ -248,5 +258,16 @@ router.patch(
   operatorNotificationController.markAllAsRead,
 );
 
+router.post(
+  "/broadcast/send",
+  authMiddleware,
+  broadcastController.sendBroadcastMessage,
+);
+
+router.get(
+  "/broadcast/trips/:tripId/messages",
+  authMiddleware,
+  broadcastController.getTripBroadcastMessages,
+);
 
 export default router;

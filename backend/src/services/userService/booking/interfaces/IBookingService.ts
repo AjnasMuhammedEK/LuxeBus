@@ -29,8 +29,9 @@ createBooking(
     passengerId: string,
   ): Promise<IBookingServiceResult>;
 
-  cancelBooking(
-    bookingId: string,
-    passengerId: string,
-  ): Promise<IBookingServiceResult>;
+cancelBooking(
+  bookingId: string,
+  passengerId: string,
+  cancellationReason: string,
+): Promise<IBookingServiceResult>;
 }

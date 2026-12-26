@@ -1,4 +1,3 @@
-
 import type {
   BusDeck,
   BusType,
@@ -143,7 +142,6 @@ export interface IPassengerBooking {
     fare: number;
   }[];
 
-  // Selected boarding and dropping points
   boardingPoint: IPassengerBookingRoutePoint;
   droppingPoint: IPassengerBookingRoutePoint;
 
@@ -153,6 +151,8 @@ export interface IPassengerBooking {
   bookingStatus: BookingStatus;
   paymentStatus: PaymentStatus;
   ticketStatus: TicketStatus;
+
+  cancellationReason: string | null;
 
   refund: {
     status: RefundStatus;

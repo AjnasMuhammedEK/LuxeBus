@@ -341,4 +341,49 @@ export class TripController implements ITripController {
       next(error);
     }
   };
+
+  getTripBookings = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const operatorId = req.user?.id;
+
+    if (!operatorId) {
+      res.status(HttpStatus.UNAUTHORIZED).json(
+        createResponse(false, "Unauthorized access", null),
+      );
+      return;
+    }
+
+    const tripId = req.params.tripId;
+
+    if (
+      typeof tripId !== "string" ||
+      !tripId.trim()
+    ) {
+      res.status(HttpStatus.BAD_REQUEST).json(
+        createResponse(false, "Invalid trip ID", null),
+      );
+      return;
+    }
+
+    const bookings = await this._tripService.getTripBookings(
+      tripId,
+      operatorId,
+    );
+
+    res.status(HttpStatus.OK).json(
+      createResponse(
+        true,
+        "Trip passengers fetched successfully",
+        bookings,
+      ),
+    );
+  } catch (error) {
+    logger.error("Error fetching trip passengers", error);
+    next(error);
+  }
+};
 }

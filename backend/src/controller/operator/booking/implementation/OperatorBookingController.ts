@@ -77,8 +77,7 @@ export class OperatorBookingController implements IOperatorBookingController {
         return;
       }
 
-      const result =
-        await this._operatorBookingService.getBookingDetailsByOperator(
+      const result = await this._operatorBookingService.getBookingDetailsByOperator(
           bookingId,
           operatorId,
         );

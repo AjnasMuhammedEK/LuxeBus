@@ -1,3 +1,4 @@
+
 import type {
   ITrip,
   ITripListQuery,
@@ -5,6 +6,8 @@ import type {
   IUpdateTripDTO,
   TripStatus,
 } from "../../../../types/trip";
+
+import type { IBooking } from "../../../../types/booking";
 
 export interface ITripService {
   getTrips(
@@ -17,16 +20,20 @@ export interface ITripService {
     operatorId: string,
   ): Promise<ITrip>;
 
+  getTripBookings(
+    tripId: string,
+    operatorId: string,
+  ): Promise<IBooking[]>;
+
   updateTripStatus(
     tripId: string,
     operatorId: string,
     status: TripStatus,
   ): Promise<ITrip>;
- 
 
-updateTrip(
-  tripId: string,
-  operatorId: string,
-  data: IUpdateTripDTO
-): Promise<ITrip>;
+  updateTrip(
+    tripId: string,
+    operatorId: string,
+    data: IUpdateTripDTO,
+  ): Promise<ITrip>;
 }

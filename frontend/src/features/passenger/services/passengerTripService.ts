@@ -166,9 +166,13 @@ export const getPassengerBookings = async (): Promise<
 
 export const cancelPassengerBooking = async (
   bookingId: string,
+  cancellationReason: string,
 ): Promise<IPassengerBooking> => {
   const response = await passengerApi.patch<IApiResponse<IPassengerBooking>>(
     `/${USER_BASE_ROUTE}/bookings/${bookingId}/cancel`,
+    {
+      cancellationReason,
+    },
   );
 
   if (!response.data.success || !response.data.data) {

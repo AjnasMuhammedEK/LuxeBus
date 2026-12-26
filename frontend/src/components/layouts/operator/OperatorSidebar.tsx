@@ -28,10 +28,26 @@ interface OperatorSidebarProps {
 }
 
 const sidebarLinks: SidebarLinkItem[] = [
-  { label: "Home", href: "/operator/home", icon: Home },
-  { label: "Route Management", href: "/operator/routes", icon: Route },
-  { label: "Booking Management", href: "/operator/bookings", icon: CalendarCheck },
-  { label: "Fleet Management", href: "/operator/fleet", icon: Bus },
+  {
+    label: "Home",
+    href: "/operator/home",
+    icon: Home,
+  },
+  {
+    label: "Route Management",
+    href: "/operator/routes",
+    icon: Route,
+  },
+  {
+    label: "Booking Management",
+    href: "/operator/bookings",
+    icon: CalendarCheck,
+  },
+  {
+    label: "Fleet Management",
+    href: "/operator/fleet",
+    icon: Bus,
+  },
   {
     label: "Trip Schedules",
     href: "/operator/scheduleTrip",
@@ -42,26 +58,46 @@ const sidebarLinks: SidebarLinkItem[] = [
     href: "/operator/trips",
     icon: Bus,
   },
-  { label: "Staff Management", href: "/operator/staff", icon: Users },
-  { label: "Reports", href: "/operator/reports", icon: BarChart3 },
-  { label: "Support", href: "/operator/support", icon: Headset },
+  {
+    label: "Staff Management",
+    href: "/operator/staff",
+    icon: Users,
+  },
+  {
+    label: "Reports",
+    href: "/operator/reports",
+    icon: BarChart3,
+  },
+  {
+    label: "Support",
+    href: "/operator/support",
+    icon: Headset,
+  },
   {
     label: "Broadcast Messaging",
     href: "/operator/broadcast",
     icon: Radio,
   },
-  { label: "Profile", href: "/operator/profile", icon: UserCircle },
+  {
+    label: "Profile",
+    href: "/operator/profile",
+    icon: UserCircle,
+  },
 ];
 
-const OperatorSidebar = ({ isOpen = false, onClose }: OperatorSidebarProps) => {
+const OperatorSidebar = ({
+  isOpen = false,
+  onClose,
+}: OperatorSidebarProps) => {
   return (
     <>
-      {/* Dark overlay (mobile only) */}
       <div
         onClick={onClose}
         aria-hidden="true"
         className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 lg:hidden ${
-          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
+          isOpen
+            ? "opacity-100"
+            : "pointer-events-none opacity-0"
         }`}
       />
 
@@ -103,6 +139,7 @@ const OperatorSidebar = ({ isOpen = false, onClose }: OperatorSidebarProps) => {
               }
             >
               <link.icon className="h-5 w-5 shrink-0" />
+
               <span>{link.label}</span>
             </NavLink>
           ))}

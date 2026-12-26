@@ -26,6 +26,14 @@ export const getTripById = async (tripId: string) => {
   return data;
 };
 
+export const getTripBookings = async (tripId: string) => {
+  const { data } = await opperatorApi.get(
+    `${BASE_URL}/getTrip/${tripId}/passengers`,
+  );
+
+  return data;
+};
+
 export const updateTripStatus = async (
   tripId: string,
   payload: IUpdateTripStatusDTO,

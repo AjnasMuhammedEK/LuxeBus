@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -53,9 +54,13 @@ const PassengerBookingDetails = ({
     useState<string | null>(null);
 
   const [isCancelling, setIsCancelling] = useState(false);
+
+  const [cancellationReason, setCancellationReason] = useState("");
+
   const [cancelError, setCancelError] = useState<CancelErrorState | null>(
     null,
   );
+
   const [cancellationResult, setCancellationResult] =
     useState<CancellationResultState | null>(null);
 
@@ -85,6 +90,17 @@ const PassengerBookingDetails = ({
 
   const currentCancelError =
     cancelError?.bookingId === booking._id ? cancelError.message : "";
+
+  const trimmedCancellationReason = cancellationReason.trim();
+
+  const isCancellationReasonValid =
+    trimmedCancellationReason.length >= 5 &&
+    trimmedCancellationReason.length <= 500;
+
+  const savedCancellationReason =
+    activeCancellationResult?.cancellationReason ??
+    booking.cancellationReason ??
+    null;
 
   const currentBookingStatus: BookingStatus =
     activeCancellationResult?.bookingStatus ?? booking.bookingStatus;
@@ -177,7 +193,7 @@ const PassengerBookingDetails = ({
   };
 
   const handleCancelBooking = async () => {
-    if (isCancelling) {
+    if (isCancelling || !isCancellationReasonValid) {
       return;
     }
 
@@ -187,7 +203,10 @@ const PassengerBookingDetails = ({
       setIsCancelling(true);
       setCancelError(null);
 
-      const updatedBooking = await cancelPassengerBooking(bookingId);
+      const updatedBooking = await cancelPassengerBooking(
+        bookingId,
+        trimmedCancellationReason,
+      );
 
       setCancellationResult({
         bookingId,
@@ -195,6 +214,7 @@ const PassengerBookingDetails = ({
       });
 
       setCancelConfirmationBookingId(null);
+      setCancellationReason("");
 
       if (onBookingUpdated) {
         await onBookingUpdated();
@@ -543,6 +563,7 @@ const PassengerBookingDetails = ({
                     type="button"
                     onClick={() => {
                       setCancelError(null);
+                      setCancellationReason("");
                       setCancelConfirmationBookingId(booking._id);
                     }}
                     className="mt-4 inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-red-700"
@@ -582,6 +603,18 @@ const PassengerBookingDetails = ({
                   <p className="font-bold text-red-800">Refund failed</p>
                   <p className="mt-2 text-sm text-red-700">
                     {getCancellationMessage()}
+                  </p>
+                </div>
+              )}
+
+              {savedCancellationReason && (
+                <div className="mt-4 rounded-lg border border-gray-200 bg-white p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Cancellation reason
+                  </p>
+
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                    {savedCancellationReason}
                   </p>
                 </div>
               )}
@@ -673,11 +706,54 @@ const PassengerBookingDetails = ({
                   </div>
                 </div>
 
+                <div className="mt-5">
+                  <label
+                    htmlFor="cancellationReason"
+                    className="mb-2 block text-sm font-semibold text-gray-800"
+                  >
+                    Reason for cancellation
+                    <span className="ml-1 text-red-600">*</span>
+                  </label>
+
+                  <textarea
+                    id="cancellationReason"
+                    value={cancellationReason}
+                    onChange={(event) =>
+                      setCancellationReason(event.target.value)
+                    }
+                    placeholder="Please explain why you want to cancel this booking..."
+                    rows={4}
+                    maxLength={500}
+                    disabled={isCancelling}
+                    className="w-full resize-none rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-[#C9A227] focus:ring-2 focus:ring-[#C9A227]/20 disabled:cursor-not-allowed disabled:bg-gray-100"
+                  />
+
+                  <div className="mt-2 flex items-center justify-between gap-3">
+                    <p className="text-xs text-gray-500">
+                      Minimum 5 characters required.
+                    </p>
+
+                    <span className="text-xs text-gray-500">
+                      {cancellationReason.length}/500
+                    </span>
+                  </div>
+
+                  {trimmedCancellationReason.length > 0 &&
+                    trimmedCancellationReason.length < 5 && (
+                      <p className="mt-2 text-xs font-medium text-red-600">
+                        Please enter at least 5 characters.
+                      </p>
+                    )}
+                </div>
+
                 <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
                   <button
                     type="button"
                     disabled={isCancelling}
-                    onClick={() => setCancelConfirmationBookingId(null)}
+                    onClick={() => {
+                      setCancelConfirmationBookingId(null);
+                      setCancellationReason("");
+                    }}
                     className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                   >
                     Go Back
@@ -685,7 +761,7 @@ const PassengerBookingDetails = ({
 
                   <button
                     type="button"
-                    disabled={isCancelling}
+                    disabled={isCancelling || !isCancellationReasonValid}
                     onClick={handleCancelBooking}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white shadow-md transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >

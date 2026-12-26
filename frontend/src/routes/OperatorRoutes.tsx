@@ -20,6 +20,8 @@ import TripScheduleManagement from "@/features/operator/tripSchedules/pages/Trip
 import TripManagement from "@/features/operator/trips/pages/TripManagement";
 import OperatorBookingManagement from "@/features/operator/booking/pages/OperatorBookingManagement";
 
+import BroadcastMessaging from "@/features/operator/broadcast/pages/BroadcastMessaging";
+
 const OperatorRoutes = () => {
   return (
     <Routes>
@@ -47,14 +49,16 @@ const OperatorRoutes = () => {
             element={<TripScheduleManagement />}
           />
 
-          <Route
-            path="trips"
-            element={<TripManagement />}
-          />
+          <Route path="trips" element={<TripManagement />} />
 
           <Route
             path="bookings"
             element={<OperatorBookingManagement />}
+          />
+
+          <Route
+            path="broadcast"
+            element={<BroadcastMessaging />}
           />
         </Route>
       </Route>

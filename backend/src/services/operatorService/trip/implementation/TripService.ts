@@ -1,4 +1,3 @@
-
 import { inject, injectable } from "inversify";
 import { Types } from "mongoose";
 
@@ -17,6 +16,8 @@ import type {
   TripStatus,
   IUpdateTripDTO,
 } from "../../../../types/trip";
+import { IBookingRepository } from "../../../../repositories/booking/interfaces/IBookingRepository";
+import { IBooking } from "../../../../types/booking";
 
 @injectable()
 export class TripService implements ITripService {
@@ -29,6 +30,9 @@ export class TripService implements ITripService {
 
     @inject(TYPES.StaffRepository)
     private _staffRepository: IStaffRepository,
+
+    @inject(TYPES.BookingRepository)
+    private _bookingRepository: IBookingRepository,
   ) {}
 
   async getTrips(
@@ -52,9 +56,7 @@ export class TripService implements ITripService {
 
     if (
       query.status &&
-      !["SCHEDULED", "STARTED", "COMPLETED", "CANCELLED"].includes(
-        query.status,
-      )
+      !["SCHEDULED", "STARTED", "COMPLETED", "CANCELLED"].includes(query.status)
     ) {
       throw new Error("Invalid trip status");
     }
@@ -69,10 +71,7 @@ export class TripService implements ITripService {
     );
   }
 
-  async getTripById(
-    tripId: string,
-    operatorId: string,
-  ): Promise<ITrip> {
+  async getTripById(tripId: string, operatorId: string): Promise<ITrip> {
     this.validateObjectId(tripId, "Invalid trip ID");
     this.validateObjectId(operatorId, "Invalid operator ID");
 
@@ -165,10 +164,7 @@ export class TripService implements ITripService {
       throw new Error("Invalid arrival time");
     }
 
-    if (
-      !Number.isFinite(data.ticketPrice) ||
-      data.ticketPrice <= 0
-    ) {
+    if (!Number.isFinite(data.ticketPrice) || data.ticketPrice <= 0) {
       throw new Error("Ticket price must be greater than zero");
     }
 
@@ -328,10 +324,7 @@ export class TripService implements ITripService {
     }
   }
 
-  private validateDateRange(
-    startDate?: string,
-    endDate?: string,
-  ): void {
+  private validateDateRange(startDate?: string, endDate?: string): void {
     const isValidDate = (value: string): boolean => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return false;
@@ -358,5 +351,26 @@ export class TripService implements ITripService {
     if (startDate && endDate && startDate > endDate) {
       throw new Error("Start date cannot be after end date");
     }
+  }
+  async getTripBookings(
+    tripId: string,
+    operatorId: string,
+  ): Promise<IBooking[]> {
+    this.validateObjectId(tripId, "Invalid trip ID");
+    this.validateObjectId(operatorId, "Invalid operator ID");
+
+    const trip = await this._tripRepository.findTripById(
+      tripId,
+      new Types.ObjectId(operatorId),
+    );
+
+    if (!trip) {
+      throw new Error("Trip not found");
+    }
+
+    return this._bookingRepository.findBookingsByTripForStaff(
+      tripId,
+      operatorId,
+    );
   }
 }

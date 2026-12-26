@@ -1,4 +1,3 @@
-
 import mongoose, { Schema, HydratedDocument } from "mongoose";
 
 import type { IBooking } from "../types/booking";
@@ -146,6 +145,13 @@ const bookingSchema = new Schema<IBooking>(
         type: String,
         default: null,
       },
+    },
+
+    cancellationReason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
     },
 
     ticketStatus: {

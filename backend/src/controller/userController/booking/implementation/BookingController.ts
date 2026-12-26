@@ -1,13 +1,8 @@
-
 import { inject, injectable } from "inversify";
 import type { Request, Response, NextFunction } from "express";
-
 import { TYPES } from "../../../../DI/types";
-
 import type { IBookingService } from "../../../../services/userService/booking/interfaces/IBookingService";
-
 import type { IBookingController } from "../interfaces/IBookingController";
-
 import { createResponse } from "../../../../helper/responseHelper";
 import logger from "../../../../config/logger";
 
@@ -153,37 +148,54 @@ export class BookingController implements IBookingController {
     }
   };
 
-  cancelBooking = async (
-    req: Request,
-    res: Response,
-    next: NextFunction,
-  ): Promise<void> => {
-    try {
-      const bookingId = req.params.bookingId;
-      const passengerId = req.user?.id;
+  
+cancelBooking = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const bookingId = req.params.bookingId;
+    const passengerId = req.user?.id;
+    const cancellationReason = req.body?.cancellationReason;
 
-      if (typeof bookingId !== "string" || !passengerId) {
-        res
-          .status(400)
-          .json(createResponse(false, "Invalid request", null));
-        return;
-      }
-
-      const result = await this._bookingService.cancelBooking(
-        bookingId,
-        passengerId,
-      );
-
-      res.status(result.statusCode).json(
-        createResponse(
-          result.success,
-          result.message,
-          result.booking ?? null,
-        ),
-      );
-    } catch (error) {
-      logger.error("Error cancelling passenger booking", error);
-      next(error);
+    if (typeof bookingId !== "string" || !passengerId) {
+      res
+        .status(400)
+        .json(createResponse(false, "Invalid request", null));
+      return;
     }
-  };
+
+    if (typeof cancellationReason !== "string") {
+      res
+        .status(400)
+        .json(
+          createResponse(
+            false,
+            "Please provide a cancellation reason",
+            null,
+          ),
+        );
+      return;
+    }
+
+    const result = await this._bookingService.cancelBooking(
+      bookingId,
+      passengerId,
+      cancellationReason,
+    );
+
+    res.status(result.statusCode).json(
+      createResponse(
+        result.success,
+        result.message,
+        result.booking ?? null,
+      ),
+    );
+  } catch (error) {
+    logger.error("Error cancelling passenger booking", error);
+    next(error);
+  }
+};
+
 }
